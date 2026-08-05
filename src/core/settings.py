@@ -1,4 +1,27 @@
 import pygame
+from enum import Enum
+
+# Enumeração dos estados do jogo
+#=======================================================================================================================
+
+class States(Enum):
+    INIT = 1
+    INIT_TO_PROJECT = 2
+    PROJECT = 3
+    PROJECT_REACTION = 4
+    PROJECT_TO_PRODUCT = 5
+    PRODUCT = 6
+    PRODUCT_REACTION = 7
+    PRODUCT_TO_BUSINESS = 8
+    BUSINESS = 9
+    BUSINESS_REACTION = 10
+    BUSINESS_TO_MARKETING = 11
+    MARKETING = 12
+    MARKETING_REACTION = 13
+    MARKETING_TO_FINAL = 14
+    FINAL = 15
+
+#=======================================================================================================================
 
 # Parâmetros gerais de logística
 #=======================================================================================================================
@@ -54,13 +77,6 @@ stopescuro = pygame.image.load("assets/bottom/stopescuro.png")
 stop2claro = pygame.image.load("assets/bottom/stop2claro.png")
 stop2escuro = pygame.image.load("assets/bottom/stop2escuro.png")
 #-----------------------------------------------------------------------------------------------------------------------
-
-# Redimencionamento das imagens e sprites
-#=======================================================================================================================
-
-
-
-#=======================================================================================================================
 
 # Configurações de tela
 #=======================================================================================================================
