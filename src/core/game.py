@@ -1,5 +1,4 @@
 import pygame
-import src.core.sceneManager as scenes
 import src.core.settings as settings
 import src.gameplay.phaseManager as phaseManager
 
