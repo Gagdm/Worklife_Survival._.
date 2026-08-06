@@ -17,11 +17,12 @@ def run():
     #-------------------------------------------------------------------------------------------------------------------
 
         # Pega as informações da tela atual e atualiza as variáveis de largura e altura
-        ScreenInfo = pygame.display.Info()
+        screenInfo = pygame.display.Info()
         # Atualiza as variáveis de largura e altura do jogo caso a tela atual seja diferente da tela inicial
-        if ScreenInfo.current_h != settings.HEIGHT or ScreenInfo.current_w != settings.WIDTH:
-            settings.HEIGHT = ScreenInfo.current_h
-            settings.WIDTH = ScreenInfo.current_w
+        if screenInfo.current_h != settings.HEIGHT or screenInfo.current_w != settings.WIDTH:
+            settings.HEIGHT = screenInfo.current_h
+            settings.WIDTH = screenInfo.current_w
+            settings.display = pygame.display.set_mode((settings.WIDTH, settings.HEIGHT), pygame.FULLSCREEN)
 
     # Trata os eventos do jogo, como cliques do mouse e teclas pressionadas
     #-------------------------------------------------------------------------------------------------------------------

@@ -46,4 +46,5 @@ def getBackgroundImage(background):
 def showInitScene():
 
     # Preenche a tela com uma superfície branca
+    print(screenSize)
     settings.display.blit(getWhiteSurfice(), (0, 0))
