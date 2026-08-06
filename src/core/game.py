@@ -22,7 +22,6 @@ def run():
         if ScreenInfo.current_h != settings.HEIGHT or ScreenInfo.current_w != settings.WIDTH:
             settings.HEIGHT = ScreenInfo.current_h
             settings.WIDTH = ScreenInfo.current_w
-            settings.resizesImages()
 
     # Trata os eventos do jogo, como cliques do mouse e teclas pressionadas
     #-------------------------------------------------------------------------------------------------------------------
