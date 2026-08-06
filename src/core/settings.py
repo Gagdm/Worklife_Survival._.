@@ -6,20 +6,21 @@ from enum import Enum
 
 class States(Enum):
     INIT = 1
-    INIT_TO_PROJECT = 2
-    PROJECT = 3
-    PROJECT_REACTION = 4
-    PROJECT_TO_PRODUCT = 5
-    PRODUCT = 6
-    PRODUCT_REACTION = 7
-    PRODUCT_TO_BUSINESS = 8
-    BUSINESS = 9
-    BUSINESS_REACTION = 10
-    BUSINESS_TO_MARKETING = 11
-    MARKETING = 12
-    MARKETING_REACTION = 13
-    MARKETING_TO_FINAL = 14
-    FINAL = 15
+    MENU = 2
+    INIT_TO_PROJECT = 3
+    PROJECT = 4
+    PROJECT_REACTION = 5
+    PROJECT_TO_PRODUCT = 6
+    PRODUCT = 7
+    PRODUCT_REACTION = 8
+    PRODUCT_TO_BUSINESS = 9
+    BUSINESS = 10
+    BUSINESS_REACTION = 11
+    BUSINESS_TO_MARKETING = 12
+    MARKETING = 13
+    MARKETING_REACTION = 14
+    MARKETING_TO_FINAL = 15
+    FINAL = 16
 
 #=======================================================================================================================
 
@@ -86,14 +87,15 @@ stop2escuro = pygame.image.load("assets/images/ui/buttons/stop2escuro.png")
 WIDTH = 1280
 HEIGHT = 720
 #-----------------------------------------------------------------------------------------------------------------------
+# Declara a tela do jogo com as dimensões atuais e em modo de tela cheia
+display = pygame.display.set_mode((WIDTH, HEIGHT), pygame.FULLSCREEN)
+pygame.display.set_caption("Worklife Survival")
 
 # Função para redimencionar as imagens
 #-----------------------------------------------------------------------------------------------------------------------
 
-def resize_screen(image, size):
+def resizeScreen(image, size):
     return pygame.transform.scale(image, size)
-
-#-----------------------------------------------------------------------------------------------------------------------
 
 #=======================================================================================================================
 
@@ -103,7 +105,7 @@ def resize_screen(image, size):
 #-----------------------------------------------------------------------------------------------------------------------
 
 def loadFonts():
-    
+
     global title, subtitle, text, shortText
 
     title = pygame.font.Font("assets/fonts/PixelifySans-VariableFont_wght.ttf", 144)

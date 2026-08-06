@@ -5,7 +5,7 @@ import src.core.sceneManager as scenes
 def decide(events):
 
     if settings.currentState == settings.States.INIT:
-        pass
+        scenes.showInitScene()
 
     elif settings.currentState == settings.States.INIT_TO_PROJECT:
         pass

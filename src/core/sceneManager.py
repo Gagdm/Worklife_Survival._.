@@ -35,7 +35,7 @@ def getBlackSurfice():
 #-----------------------------------------------------------------------------------------------------------------------
 
 def getBackgroundImage(background):
-    return settings.resize_screen(background, screenSize)
+    return settings.resizeScreen(background, screenSize)
 
 #-----------------------------------------------------------------------------------------------------------------------
 
@@ -43,3 +43,7 @@ def getBackgroundImage(background):
 #=======================================================================================================================
 
 #-----------------------------------------------------------------------------------------------------------------------
+def showInitScene():
+
+    # Preenche a tela com uma superfície branca
+    settings.display.blit(getWhiteSurfice(), (0, 0))
