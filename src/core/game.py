@@ -7,6 +7,9 @@ import src.gameplay.phaseManager as phaseManager
 
 def run():
 
+    # Inicializa as fontes do jogo
+    settings.loadFonts()
+
     # enquanto o jogo estiver rodando, o loop principal será executado
     while settings.running:
 

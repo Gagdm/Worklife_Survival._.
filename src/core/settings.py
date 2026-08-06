@@ -65,18 +65,18 @@ runFrame1 = pygame.image.load("assets/images/characters/adinha/runFrame1.png")
 runFrame2 = pygame.image.load("assets/images/characters/adinha/runFrame2.png")
 #-----------------------------------------------------------------------------------------------------------------------
 # Declaração dos sprites dos botões
-pauseclaro = pygame.image.load("assets/bottom/pauseclaro.png") 
-pauseescuro = pygame.image.load("assets/bottom/pauseescuro.png")
-pause2claro = pygame.image.load("assets/bottom/pause2claro.png")
-pause2escuro = pygame.image.load("assets/bottom/pause2escuro.png")
-startclaro = pygame.image.load("assets/bottom/startclaro.png")
-startescuro = pygame.image.load("assets/bottom/startescuro.png")
-start2claro = pygame.image.load("assets/bottom/start2claro.png")
-start2escuro = pygame.image.load("assets/bottom/start2escuro.png")
-stopclaro = pygame.image.load("assets/bottom/stopclaro.png")
-stopescuro = pygame.image.load("assets/bottom/stopescuro.png")
-stop2claro = pygame.image.load("assets/bottom/stop2claro.png")
-stop2escuro = pygame.image.load("assets/bottom/stop2escuro.png")
+pauseclaro = pygame.image.load("assets/images/ui/buttons/pauseclaro.png") 
+pauseescuro = pygame.image.load("assets/images/ui/buttons/pauseescuro.png")
+pause2claro = pygame.image.load("assets/images/ui/buttons/pause2claro.png")
+pause2escuro = pygame.image.load("assets/images/ui/buttons/pause2escuro.png")
+startclaro = pygame.image.load("assets/images/ui/buttons/startclaro.png")
+startescuro = pygame.image.load("assets/images/ui/buttons/startescuro.png")
+start2claro = pygame.image.load("assets/images/ui/buttons/start2claro.png")
+start2escuro = pygame.image.load("assets/images/ui/buttons/start2escuro.png")
+stopclaro = pygame.image.load("assets/images/ui/buttons/stopclaro.png")
+stopescuro = pygame.image.load("assets/images/ui/buttons/stopescuro.png")
+stop2claro = pygame.image.load("assets/images/ui/buttons/stop2claro.png")
+stop2escuro = pygame.image.load("assets/images/ui/buttons/stop2escuro.png")
 #-----------------------------------------------------------------------------------------------------------------------
 
 # Configurações de tela
@@ -101,10 +101,16 @@ def resize_screen(image, size):
 #=======================================================================================================================
 
 #-----------------------------------------------------------------------------------------------------------------------
-title = pygame.font.Font("assets/fonts/PixelifySans-VariableFont_wght.ttf", 144)
-subtitle = pygame.font.Font("assets/fonts/PixelifySans-VariableFont_wght.ttf", 80)
-text = pygame.font.Font("assets/fonts/PixelifySans-VariableFont_wght.ttf", 55)
-shortText = pygame.font.Font("assets/fonts/PixelifySans-VariableFont_wght.ttf", 30)
+
+def loadFonts():
+    
+    global title, subtitle, text, shortText
+
+    title = pygame.font.Font("assets/fonts/PixelifySans-VariableFont_wght.ttf", 144)
+    subtitle = pygame.font.Font("assets/fonts/PixelifySans-VariableFont_wght.ttf", 80)
+    text = pygame.font.Font("assets/fonts/PixelifySans-VariableFont_wght.ttf", 55)
+    shortText = pygame.font.Font("assets/fonts/PixelifySans-VariableFont_wght.ttf", 30)
+
 #-----------------------------------------------------------------------------------------------------------------------
 
 # Textos nas telas de início e fim do jogo
