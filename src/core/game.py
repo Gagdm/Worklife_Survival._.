@@ -53,4 +53,7 @@ def run():
         # Atualiza a tela do jogo no final de cada looping
         pygame.display.flip()
 
+        # Limita o uso da cpu para rodar o looping pelo FPS declarado
+        settings.clock.tick(settings.framePerSecond)
+
 #=======================================================================================================================

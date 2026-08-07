@@ -31,7 +31,11 @@ class States(Enum):
 running = True
 currentState = States.INIT
 
+# Declara e inicializa o relógio, para limitar o uso de CPU
 clock = pygame.time.Clock()
+# Frame por segundo (velocidade que o looping principal irá rodar)
+framePerSecond = 120
+
 option = 0
 anim_ticks = 0
 transition_ticks = 0

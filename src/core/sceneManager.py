@@ -4,18 +4,11 @@ import src.core.settings as settings
 # Funções para gerenciar as algumas cenas do jogo
 #=======================================================================================================================
 
-# Tamanho da tela atual
-#-----------------------------------------------------------------------------------------------------------------------
-
-screenSize = (settings.WIDTH, settings.HEIGHT)
-
-#-----------------------------------------------------------------------------------------------------------------------
-
 # Função para criar uma superfície branca
 #-----------------------------------------------------------------------------------------------------------------------
 
 def getWhiteSurfice():
-    surface = pygame.Surface(screenSize)
+    surface = pygame.Surface((settings.WIDTH, settings.HEIGHT))
     surface.fill((255, 255, 255))
     return surface
 
@@ -25,7 +18,7 @@ def getWhiteSurfice():
 #-----------------------------------------------------------------------------------------------------------------------
 
 def getBlackSurfice():
-    surface = pygame.Surface(screenSize)
+    surface = pygame.Surface((settings.WIDTH, settings.HEIGHT))
     surface.fill((0, 0, 0))
     return surface
 
@@ -35,7 +28,7 @@ def getBlackSurfice():
 #-----------------------------------------------------------------------------------------------------------------------
 
 def getBackgroundImage(background):
-    return settings.resizeScreen(background, screenSize)
+    return settings.resizeScreen(background, (settings.WIDTH, settings.HEIGHT))
 
 #-----------------------------------------------------------------------------------------------------------------------
 
@@ -46,5 +39,4 @@ def getBackgroundImage(background):
 def showInitScene():
 
     # Preenche a tela com uma superfície branca
-    print(screenSize)
     settings.display.blit(getWhiteSurfice(), (0, 0))
