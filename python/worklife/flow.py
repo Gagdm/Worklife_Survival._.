@@ -1,0 +1,74 @@
+"""Ordem das telas do jogo.
+
+Este módulo não conhece o pygame: ele só decide qual é o próximo passo. Assim
+as regras podem ser testadas sem abrir janela. O equivalente no iOS é o
+GameFlow.swift, e os dois devem continuar iguais.
+"""
+
+from __future__ import annotations
+
+from enum import Enum, auto
+
+
+class Step(Enum):
+    STUDIO = auto()
+    ACADEMY = auto()
+    TITLE = auto()
+    FALL = auto()
+    PREMISE = auto()
+    BRIEFING = auto()
+    QUESTION = auto()
+    OUTCOME = auto()
+    WALK = auto()
+    LEAVE = auto()
+    ENDING = auto()
+    CREDITS = auto()
+
+
+_NEXT = {
+    Step.STUDIO: Step.ACADEMY,
+    Step.ACADEMY: Step.TITLE,
+    Step.TITLE: Step.FALL,
+    Step.FALL: Step.PREMISE,
+    Step.PREMISE: Step.BRIEFING,
+    Step.BRIEFING: Step.QUESTION,
+    Step.LEAVE: Step.ENDING,
+    Step.ENDING: Step.CREDITS,
+}
+
+
+class GameFlow:
+    def __init__(self, chapter_count: int) -> None:
+        self.chapter_count = chapter_count
+        self.step = Step.STUDIO
+        self.chapter = 0
+        self.choice: int | None = None
+
+    @property
+    def can_pause(self) -> bool:
+        return self.step not in {Step.STUDIO, Step.ACADEMY, Step.TITLE, Step.FALL}
+
+    def advance(self) -> None:
+        """Vai para o próximo passo. Na pergunta, só `choose` avança."""
+        if self.step is Step.OUTCOME:
+            is_last = self.chapter == self.chapter_count - 1
+            self.step = Step.LEAVE if is_last else Step.WALK
+        elif self.step is Step.WALK:
+            self.chapter += 1
+            self.choice = None
+            self.step = Step.BRIEFING
+        elif self.step is Step.CREDITS:
+            self.restart()
+        elif self.step in _NEXT:
+            self.step = _NEXT[self.step]
+
+    def choose(self, option: int) -> None:
+        if self.step is Step.QUESTION:
+            self.choice = option
+            self.step = Step.OUTCOME
+
+    def restart(self) -> None:
+        """Volta à tela inicial, sem repetir as animações de abertura."""
+        self.step = Step.TITLE
+        self.chapter = 0
+        self.choice = None
