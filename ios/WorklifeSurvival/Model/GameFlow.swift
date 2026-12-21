@@ -1,0 +1,61 @@
+/// Ordem das telas do jogo.
+///
+/// Não depende de SwiftUI, por isso pode ser testada sozinha. O equivalente em
+/// Python é o `flow.py`, e os dois devem continuar iguais.
+struct GameFlow: Equatable {
+    enum Step {
+        case studio, academy, title, fall, premise
+        case briefing, question, outcome, walk
+        case leave, ending, credits
+    }
+
+    let chapterCount: Int
+    private(set) var step = Step.studio
+    private(set) var chapter = 0
+    private(set) var choice: Int?
+
+    init(chapterCount: Int) {
+        self.chapterCount = chapterCount
+    }
+
+    var canPause: Bool {
+        switch step {
+        case .studio, .academy, .title, .fall: false
+        default: true
+        }
+    }
+
+    /// Vai para o próximo passo. Na pergunta, só `choose` avança.
+    mutating func advance() {
+        switch step {
+        case .studio: step = .academy
+        case .academy: step = .title
+        case .title: step = .fall
+        case .fall: step = .premise
+        case .premise: step = .briefing
+        case .briefing: step = .question
+        case .question: break
+        case .outcome: step = chapter == chapterCount - 1 ? .leave : .walk
+        case .walk:
+            chapter += 1
+            choice = nil
+            step = .briefing
+        case .leave: step = .ending
+        case .ending: step = .credits
+        case .credits: restart()
+        }
+    }
+
+    mutating func choose(_ option: Int) {
+        guard step == .question else { return }
+        choice = option
+        step = .outcome
+    }
+
+    /// Volta à tela inicial, sem repetir as animações de abertura.
+    mutating func restart() {
+        step = .title
+        chapter = 0
+        choice = nil
+    }
+}
