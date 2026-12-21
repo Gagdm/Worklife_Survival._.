@@ -1,0 +1,199 @@
+{
+  "title": "Worklife Survival",
+  "studio": { "before": "LGBT", "after": "rde", "name": "LGBTarde" },
+  "academy": { "name": "Apple Developer Academy", "years": "26–27" },
+  "premise": {
+    "headline": "Adinha conseguiu um novo emprego!",
+    "body": ["Ajude-a a tomar as melhores decisões no seu dia a dia."]
+  },
+  "question": "O que Adinha deveria fazer?",
+  "lesson": "Agora que Adinha sabe o que não fazer, ela pode aplicar esse conhecimento no trabalho!",
+  "chapters": [
+    {
+      "id": "project",
+      "month": "Primeiro mês",
+      "topic": "Gestão de projetos",
+      "background": "orangeOffice",
+      "accent": "#8A4B08",
+      "tint": "#FFF1DF",
+      "headline": "Adinha está empolgada!",
+      "body": [
+        "Mas, quando chegou, percebeu que as ideias do time estavam desorganizadas e confusas :(",
+        "Ninguém sabe exatamente por onde começar."
+      ],
+      "options": [
+        {
+          "text": "Começar a executar imediatamente as ações que ela acha pertinentes para adiantar o projeto",
+          "correct": false
+        },
+        {
+          "text": "Definir prioridades e prazos, organizar tarefas e alinhar a equipe",
+          "correct": true
+        }
+      ],
+      "case": {
+        "name": "Healthcare.gov",
+        "facts": [
+          "O site teve mais de 250 mil acessos, mas não estava pronto para essa quantidade de pessoas e saiu do ar.",
+          "Os testes foram feitos apenas duas semanas antes do lançamento.",
+          "Relatórios indicaram que a empresa responsável não conseguiu gerir adequadamente os contratados e que faltou coordenação entre quem formulava as políticas e as equipes técnicas.",
+          "O prazo forçado de nove meses resultou em um projeto incompleto, com fases de teste omitidas."
+        ]
+      },
+      "correct": {
+        "headline": "Parabéns!",
+        "message": "O mês foi produtivo e o projeto começou a fluir.",
+        "contrast": "Diferente de Adinha, o governo dos Estados Unidos não teve tamanha sabedoria!",
+        "intro": "Em 2013, o site oficial do governo para facilitar a inscrição da população em planos de saúde não teve uma boa gestão de projetos:",
+        "conclusion": null
+      },
+      "wrong": {
+        "headline": "Ahh, essa decisão não ajudou :(",
+        "message": "Mas tudo bem, o governo dos Estados Unidos também errou!",
+        "contrast": null,
+        "intro": "Em 2013, o site oficial do governo para facilitar a inscrição da população em planos de saúde não teve uma boa gestão de projetos:",
+        "conclusion": "O projeto precisou ser refeito para que pudesse ser usado."
+      }
+    },
+    {
+      "id": "product",
+      "month": "Segundo mês",
+      "topic": "Gestão de produtos",
+      "background": "purpleOffice",
+      "accent": "#6B3A85",
+      "tint": "#F7EDFC",
+      "headline": "Adinha recebeu novas demandas!",
+      "body": [
+        "O time teve uma ideia superinovadora, mas ainda não sabe se ela realmente resolve um problema dos usuários."
+      ],
+      "options": [
+        { "text": "Seguir com a ideia, já que parece muito boa", "correct": false },
+        { "text": "Entender as necessidades dos usuários antes de decidir", "correct": true }
+      ],
+      "case": {
+        "name": "Windows 8",
+        "facts": [
+          "A interface foi baseada no uso mobile, o que dificultou o uso com mouse e teclado.",
+          "A mudança foi muito brusca em relação às versões anteriores.",
+          "Muitos usuários tiveram dificuldade de adaptação."
+        ]
+      },
+      "correct": {
+        "headline": "Parabéns!",
+        "message": "A solução fez sentido e atendeu melhor os usuários.",
+        "contrast": "Diferente de Adinha, a Microsoft não teve um raciocínio tão bom!",
+        "intro": "No Windows Phone, a empresa criou uma interface pensada para celulares. Depois, levou essa mesma ideia para o Windows 8, tentando unificar a experiência entre dispositivos, mas:",
+        "conclusion": "Isso gerou críticas e insatisfação, e a empresa precisou rever rapidamente suas decisões."
+      },
+      "wrong": {
+        "headline": "Ahh, essa decisão não ajudou muito…",
+        "message": "Mas tudo bem, a Microsoft também errou!",
+        "contrast": null,
+        "intro": "Ao lançar o Windows 8, a empresa tentou unificar a experiência entre celular e computador, mas:",
+        "conclusion": "Isso gerou críticas e insatisfação, mostrando como é importante considerar o usuário antes de tomar decisões."
+      }
+    },
+    {
+      "id": "marketing",
+      "month": "Terceiro mês",
+      "topic": "Marketing",
+      "background": "greenOffice",
+      "accent": "#2F6B2C",
+      "tint": "#EAF6E8",
+      "headline": "O produto ficou pronto!",
+      "body": ["Agora Adinha precisa ajudar o time no marketing."],
+      "options": [
+        { "text": "Divulgar para o maior número possível de pessoas", "correct": false },
+        {
+          "text": "Definir um público e direcionar a comunicação para gerar identificação",
+          "correct": true
+        }
+      ],
+      "case": {
+        "name": "Campanha da Pepsi",
+        "facts": [
+          "O conteúdo foi considerado superficial.",
+          "O público não se identificou com a mensagem.",
+          "Houve forte repercussão negativa nas redes sociais da marca e da modelo."
+        ]
+      },
+      "correct": {
+        "headline": "Parabéns!",
+        "message": "A mensagem chegou às pessoas certas e o público amou.",
+        "contrast": "Diferente de Adinha, a Pepsi não teve o mesmo cuidado com seu público!",
+        "intro": "Em uma campanha com a modelo Kendall Jenner, a marca tentou abordar um tema social importante, com representatividade de várias etnias. Nela, a modelo resolvia um protesto entregando uma lata de Pepsi a um policial, mas:",
+        "conclusion": "A campanha precisou ser retirada do ar rapidamente, com impacto na imagem da marca e da modelo."
+      },
+      "wrong": {
+        "headline": "Ahh, essa decisão não ajudou muito…",
+        "message": "Mas tudo bem, a Pepsi também errou!",
+        "contrast": null,
+        "intro": "Em uma campanha com a modelo Kendall Jenner, a marca tentou abordar um tema social importante, com representatividade de várias etnias. Nela, a modelo resolvia um protesto entregando uma lata de Pepsi a um policial, mas:",
+        "conclusion": "A campanha precisou ser retirada do ar rapidamente, com impacto na imagem da marca e da modelo."
+      }
+    },
+    {
+      "id": "business",
+      "month": "Quarto mês",
+      "topic": "Visão de negócios",
+      "background": "blueOffice",
+      "accent": "#1F5F86",
+      "tint": "#E8F3FA",
+      "headline": "O projeto está dando certo!",
+      "body": [
+        "Mas o mercado está sempre mudando…",
+        "Agora Adinha e seu time precisam pensar no futuro do produto."
+      ],
+      "options": [
+        { "text": "Focar apenas nos resultados atuais", "correct": false },
+        { "text": "Analisar o cenário e pensar em longo prazo", "correct": true }
+      ],
+      "case": {
+        "name": "Nokia",
+        "facts": [
+          "Demorou a acompanhar a evolução dos smartphones.",
+          "Subestimou mudanças no mercado.",
+          "Perdeu espaço para concorrentes."
+        ]
+      },
+      "correct": {
+        "headline": "Parabéns!",
+        "message": "Pensar no futuro fez toda a diferença!",
+        "contrast": "Diferente de Adinha, a Nokia não conseguiu se adaptar a tempo!",
+        "intro": "A empresa era líder no mercado de celulares, mas:",
+        "conclusion": "Isso resultou em uma grande queda de relevância ao longo do tempo e no esquecimento da marca nos dias atuais."
+      },
+      "wrong": {
+        "headline": "Ahh, essa decisão não ajudou muito…",
+        "message": "Mas tudo bem, a Nokia também errou!",
+        "contrast": null,
+        "intro": "A empresa era líder no mercado de celulares, mas:",
+        "conclusion": "Isso resultou em uma grande queda de relevância ao longo do tempo e no esquecimento da marca nos dias atuais."
+      }
+    }
+  ],
+  "ending": {
+    "eyebrow": "Fim da jornada",
+    "headline": "O projeto foi um sucesso!",
+    "body": [
+      "Adinha aprendeu que, no mercado de trabalho, às vezes as decisões parecem bobas ou fáceis, mas cada escolha tem consequências reais e traz um aprendizado importante para ser replicado."
+    ]
+  },
+  "credits": {
+    "headline": "Todos os conhecimentos de Adinha vieram da trilha de inovação da Apple Developer Academy!",
+    "body": ["Coincidência ou não… o projeto deu certo ;)"]
+  },
+  "ui": {
+    "start": "Start",
+    "continue": "Continuar",
+    "replay": "Jogar de novo",
+    "case": "Caso real",
+    "learned": "O que fica de aprendizado",
+    "menu": "Menu",
+    "back": "Voltar",
+    "restart": "Reiniciar",
+    "mute": "Mudo",
+    "unmute": "Com som",
+    "skip": "Toque para pular"
+  }
+}
