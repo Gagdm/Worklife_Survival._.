@@ -1,0 +1,457 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		C9F9D7DD806CF4122041837A /* shared in Resources */ = {isa = PBXBuildFile; fileRef = 9E81E7B963C71363E2FB3EEF /* shared */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E825C25C91AFBF014AC8E99B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3D3458193E93BECAF4F5B517;
+			remoteInfo = WorklifeSurvival;
+		};
+		DE8378A300D31DC087AA8F37 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3D3458193E93BECAF4F5B517;
+			remoteInfo = WorklifeSurvival;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		9E81E7B963C71363E2FB3EEF /* shared */ = {isa = PBXFileReference; lastKnownFileType = folder; name = shared; path = ../shared; sourceTree = "<group>"; };
+		AAFEA75584F5444B617D0383 /* WorklifeSurvival.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WorklifeSurvival.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		67962CB8402AAB0DEE526F0B /* WorklifeSurvivalTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WorklifeSurvivalTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7149B0C4920E2643F4AD8C30 /* WorklifeSurvivalUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WorklifeSurvivalUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		6106338FAD3D7D9006C823A2 /* WorklifeSurvival */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WorklifeSurvival;
+			sourceTree = "<group>";
+		};
+		F407C0F3F622559CC29B13DC /* WorklifeSurvivalTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WorklifeSurvivalTests;
+			sourceTree = "<group>";
+		};
+		83766AF4E7819E74102403A6 /* WorklifeSurvivalUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WorklifeSurvivalUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6A3B0C5E433B1F7F793ADFA9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		07480D816D060E35DCD40E50 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A74094521AADB62DA2BA26DE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		FAD58DE7366495DB4650CFEF /* Main */ = {
+			isa = PBXGroup;
+			children = (
+				9E81E7B963C71363E2FB3EEF /* shared */,
+				6106338FAD3D7D9006C823A2 /* WorklifeSurvival */,
+				F407C0F3F622559CC29B13DC /* WorklifeSurvivalTests */,
+				83766AF4E7819E74102403A6 /* WorklifeSurvivalUITests */,
+				86024CAD1E83101D97359D73 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		86024CAD1E83101D97359D73 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AAFEA75584F5444B617D0383 /* WorklifeSurvival.app */,
+				67962CB8402AAB0DEE526F0B /* WorklifeSurvivalTests.xctest */,
+				7149B0C4920E2643F4AD8C30 /* WorklifeSurvivalUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3D3458193E93BECAF4F5B517 /* WorklifeSurvival */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0C1FD43A4DB840434DAEB998;
+			buildPhases = (
+				E844D389A39D37DE538B078F /* Sources */,
+				6A3B0C5E433B1F7F793ADFA9 /* Frameworks */,
+				552E709E540C5D085D4407D7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				6106338FAD3D7D9006C823A2 /* WorklifeSurvival */,
+			);
+			name = WorklifeSurvival;
+			productName = WorklifeSurvival;
+			productReference = AAFEA75584F5444B617D0383 /* WorklifeSurvival.app */;
+			productType = "com.apple.product-type.application";
+		};
+		1C40E2A0B1A64FBC217EF393 /* WorklifeSurvivalTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 868FDD4889C29E1193A9127E;
+			buildPhases = (
+				D6FE1CF1F58B7D4B5347FC23 /* Sources */,
+				07480D816D060E35DCD40E50 /* Frameworks */,
+				FD36E9A58C566E0E7B3702E3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5B8CC79F36DC366E3E8C3D1D,
+			);
+			fileSystemSynchronizedGroups = (
+				F407C0F3F622559CC29B13DC /* WorklifeSurvivalTests */,
+			);
+			name = WorklifeSurvivalTests;
+			productName = WorklifeSurvivalTests;
+			productReference = 67962CB8402AAB0DEE526F0B /* WorklifeSurvivalTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A14E3EC614EAE68CDE0FA05B /* WorklifeSurvivalUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 796A750D8D07ADF488E8C492;
+			buildPhases = (
+				0D2F6A2647551BD48C57827F /* Sources */,
+				A74094521AADB62DA2BA26DE /* Frameworks */,
+				5506331E4C929FD4AD5B6C0C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C6AEF5D63E091950B8958952,
+			);
+			fileSystemSynchronizedGroups = (
+				83766AF4E7819E74102403A6 /* WorklifeSurvivalUITests */,
+			);
+			name = WorklifeSurvivalUITests;
+			productName = WorklifeSurvivalUITests;
+			productReference = 7149B0C4920E2643F4AD8C30 /* WorklifeSurvivalUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					3D3458193E93BECAF4F5B517 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					1C40E2A0B1A64FBC217EF393 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 3D3458193E93BECAF4F5B517;
+					};
+					A14E3EC614EAE68CDE0FA05B = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 3D3458193E93BECAF4F5B517;
+					};
+				};
+			};
+			buildConfigurationList = 2D6CADEF21B99EA5E890ABE8;
+			developmentRegion = "pt-BR";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"pt-BR",
+				Base,
+			);
+			mainGroup = FAD58DE7366495DB4650CFEF;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 86024CAD1E83101D97359D73 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3D3458193E93BECAF4F5B517 /* WorklifeSurvival */,
+				1C40E2A0B1A64FBC217EF393 /* WorklifeSurvivalTests */,
+				A14E3EC614EAE68CDE0FA05B /* WorklifeSurvivalUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		552E709E540C5D085D4407D7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C9F9D7DD806CF4122041837A /* shared in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FD36E9A58C566E0E7B3702E3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5506331E4C929FD4AD5B6C0C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E844D389A39D37DE538B078F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D6FE1CF1F58B7D4B5347FC23 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0D2F6A2647551BD48C57827F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5B8CC79F36DC366E3E8C3D1D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3D3458193E93BECAF4F5B517 /* WorklifeSurvival */;
+			targetProxy = E825C25C91AFBF014AC8E99B;
+		};
+		C6AEF5D63E091950B8958952 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3D3458193E93BECAF4F5B517 /* WorklifeSurvival */;
+			targetProxy = DE8378A300D31DC087AA8F37;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F7A05CCCA6FC7FCDE22B0386 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		43ADF472203157914B4DFC0E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		6678E7EF33E8447D3846BA88 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Worklife Survival";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lgbtarde.WorklifeSurvival;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E513032041B51ED2D8A3F35C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Worklife Survival";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lgbtarde.WorklifeSurvival;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		903BF3C0E392247979B50B75 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lgbtarde.WorklifeSurvivalTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WorklifeSurvival.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/WorklifeSurvival";
+			};
+			name = Debug;
+		};
+		10E5D996A4E65BEA622D84BA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lgbtarde.WorklifeSurvivalTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WorklifeSurvival.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/WorklifeSurvival";
+			};
+			name = Release;
+		};
+		1C0A237A4436FDE80AFB5258 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lgbtarde.WorklifeSurvivalUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = WorklifeSurvival;
+			};
+			name = Debug;
+		};
+		83B9174227AA35D316FD157C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lgbtarde.WorklifeSurvivalUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = WorklifeSurvival;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2D6CADEF21B99EA5E890ABE8 /* Configuration list for proj */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F7A05CCCA6FC7FCDE22B0386 /* Debug */,
+				43ADF472203157914B4DFC0E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0C1FD43A4DB840434DAEB998 /* Configuration list for WorklifeSurvival */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6678E7EF33E8447D3846BA88 /* Debug */,
+				E513032041B51ED2D8A3F35C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		868FDD4889C29E1193A9127E /* Configuration list for WorklifeSurvivalTests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				903BF3C0E392247979B50B75 /* Debug */,
+				10E5D996A4E65BEA622D84BA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		796A750D8D07ADF488E8C492 /* Configuration list for WorklifeSurvivalUITests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1C0A237A4436FDE80AFB5258 /* Debug */,
+				83B9174227AA35D316FD157C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}
