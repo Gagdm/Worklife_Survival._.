@@ -1,0 +1,61 @@
+import XCTest
+
+/// Joga a partida inteira e guarda uma imagem de cada tela no relatório.
+@MainActor
+final class PlaythroughTests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launch()
+    }
+
+    func testFullPlaythrough() {
+        for _ in 1...7 { capture("abertura", after: 1.2) }
+
+        let start = app.buttons["Start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 25))
+        capture("titulo", after: 1.5)
+        start.tap()
+        for _ in 1...3 { capture("queda", after: 0.3) }
+
+        tapContinue(naming: "chegada", timeout: 15)
+        for chapter in 1...4 {
+            tapContinue(naming: "mes\(chapter)-situacao")
+            let option = app.buttons["option-\(chapter % 2)"]
+            XCTAssertTrue(option.waitForExistence(timeout: 8))
+            capture("mes\(chapter)-pergunta", after: 0.5)
+            option.tap()
+            tapContinue(naming: "mes\(chapter)-resultado", settle: 2)
+            capture("mes\(chapter)-caminhada", after: 0.6)
+        }
+        tapContinue(naming: "fim", timeout: 12)
+
+        app.buttons["Menu"].tap()
+        XCTAssertTrue(app.buttons["Reiniciar"].waitForExistence(timeout: 5))
+        capture("menu", after: 0.5)
+        app.buttons["Voltar"].tap()
+
+        let replay = app.buttons["Jogar de novo"]
+        XCTAssertTrue(replay.waitForExistence(timeout: 8))
+        capture("creditos", after: 0.5)
+        replay.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 8))
+    }
+
+    private func tapContinue(naming name: String, timeout: TimeInterval = 10, settle: TimeInterval = 0.8) {
+        let button = app.buttons["Continuar"]
+        XCTAssertTrue(button.waitForExistence(timeout: timeout), name)
+        capture(name, after: settle)
+        button.tap()
+    }
+
+    private func capture(_ name: String, after delay: TimeInterval) {
+        Thread.sleep(forTimeInterval: delay)
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
