@@ -1,0 +1,88 @@
+import pygame
+import pytest
+
+from worklife.app import Game
+from worklife.flow import Step
+
+FRAME = 1 / 20
+
+
+@pytest.fixture(params=[(1280, 800), (800, 500), (1920, 1080), (900, 900)], ids=str)
+def game(request):
+    pygame.init()
+    return Game(request.param)
+
+
+def run(game: Game, seconds: float) -> None:
+    for _ in range(round(seconds / FRAME)):
+        game.update(FRAME)
+        game.draw()
+
+
+def click(game: Game, index: int) -> None:
+    """Clica de verdade no centro do botão, em pixels da janela."""
+    rect = game.scene.controls.buttons[index].rect
+    scale = game.canvas.scale
+    position = round(rect.centerx * scale), round(rect.centery * scale)
+    assert game.canvas.surface.get_rect().collidepoint(position), "botão fora da tela"
+    for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+        game.handle(pygame.Event(kind, pos=position, button=1))
+
+
+@pytest.mark.parametrize("choice", [0, 1])
+def test_full_playthrough(game, choice):
+    run(game, 10)
+    assert game.flow.step is Step.TITLE
+    run(game, 6)
+    click(game, 0)
+    run(game, 3.5)
+    assert game.flow.step is Step.PREMISE
+    run(game, 2.5)
+    click(game, 0)
+    for chapter in range(4):
+        assert (game.flow.step, game.flow.chapter) == (Step.BRIEFING, chapter)
+        run(game, 1)
+        click(game, 0)
+        run(game, 0.5)
+        click(game, choice)
+        assert game.flow.step is Step.OUTCOME
+        run(game, 1)
+        click(game, 0)
+        run(game, 2.7)
+    assert game.flow.step is Step.ENDING
+    run(game, 1)
+    click(game, 0)
+    run(game, 0.5)
+    click(game, 0)
+    assert game.flow.step is Step.TITLE
+
+
+def test_pause_freezes_and_restart_returns_to_title(game):
+    while game.flow.step is not Step.PREMISE:
+        game.advance()
+    run(game, 0.5)
+    game.handle(pygame.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+    frozen = game.scene.time
+    run(game, 0.5)
+    assert game.menu and game.scene.time == frozen
+
+    game.menu.controls.buttons[2].action()
+    assert game.audio.muted
+    game.menu.controls.buttons[1].action()
+    assert game.menu is None and game.flow.step is Step.TITLE
+
+
+def test_tap_skips_the_splash(game):
+    tap = pygame.Event(pygame.MOUSEBUTTONUP, pos=(10, 10), button=1)
+    game.handle(tap)
+    assert game.flow.step is Step.ACADEMY
+    game.handle(tap)
+    assert game.flow.step is Step.TITLE
+
+
+def test_keyboard_answers_the_question(game):
+    while game.flow.step is not Step.QUESTION:
+        game.advance()
+    run(game, 0.2)
+    game.handle(pygame.Event(pygame.KEYDOWN, key=pygame.K_b))
+    assert (game.flow.step, game.flow.choice) == (Step.OUTCOME, 1)
