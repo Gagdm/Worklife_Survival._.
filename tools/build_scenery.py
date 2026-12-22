@@ -326,17 +326,25 @@ def room() -> list[Shape]:
     ]
 
 
-def tree(x: float, top: float, size: float, floor: float = FLOOR) -> list[Shape]:
+def tree(
+    x: float, top: float, size: float, floor: float = FLOOR, full: bool = False
+) -> list[Shape]:
+    """`full` fecha a copa embaixo com mais folhagem redonda, no lugar do tronco."""
     dark, light = "#4E7A1E", "#6B9C2A"
+    skirt = [
+        oval(dark, x - 64 * size, top + 104 * size, 74 * size, 64 * size),
+        oval(dark, x + 64 * size, top + 104 * size, 74 * size, 64 * size),
+        oval(dark, x, top + 140 * size, 96 * size, 74 * size),
+    ]
     return [
         rect("#5B2C0C", x - 7, top, 14, floor - top),
+        *(skirt if full else []),
         oval(dark, x, top + 6, 92 * size, 78 * size),
         oval(dark, x - 58 * size, top + 44, 60 * size, 52 * size),
         oval(dark, x + 58 * size, top + 44, 60 * size, 52 * size),
         oval(light, x - 14 * size, top - 14, 66 * size, 52 * size),
         oval(light, x - 60 * size, top + 32, 38 * size, 30 * size),
         oval("#86B838", x - 26 * size, top - 30, 30 * size, 20 * size),
-        rect(dark, x - 100 * size, top + 60, 200 * size, floor - top),
     ]
 
 
@@ -346,7 +354,7 @@ def garden(chance) -> list[Shape]:
     for x in (-560, -380, -190, -20, 128, 1384, 1532, 1700, 1890, 2060):
         size = chance.uniform(0.9, 1.15)
         top = 880 - 60 * min(1, abs(x - CENTER) / 900) + chance.uniform(-14, 14)
-        shapes += tree(x, top, size)
+        shapes += tree(x, top, size, full=True)
     return shapes
 
 
