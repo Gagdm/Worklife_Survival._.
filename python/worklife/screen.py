@@ -32,6 +32,7 @@ class Screen:
         self.upload = 0.003  # segundos para enviar um quadro à placa de vídeo
         self._due = time.perf_counter()
         self._phase = Phase()
+        self._fast = FastWalk(max([0, *pygame.display.get_desktop_refresh_rates()]))
         self._texture: video.Texture | None = None
         self._front: video.Texture | None = None
         self._overlay = pygame.Surface((1, 1), pygame.SRCALPHA)
@@ -59,7 +60,7 @@ class Screen:
         texture.update(surface)
         self.upload += (time.perf_counter() - before - self.upload) * 0.2
         texture.draw()
-        self._wait_turn()
+        self._wait_turn(self._fast.rate(bool(layers), time.perf_counter()))
         before = time.perf_counter()
         self._renderer.present()
         after = time.perf_counter()
@@ -98,18 +99,46 @@ class Screen:
             place = pygame.FRect(x * across, 0, area.width * across, area.height * down)
             texture.draw(srcrect=area, dstrect=place)
 
-    def _wait_turn(self) -> None:
+    def _wait_turn(self, rate: int = FRAME_RATE) -> None:
         """Espera a hora deste quadro. Quem se atrasa sai na hora e recomeça a contagem.
 
         `sleep` deixa o Python livre para a música, o que `present` não faz enquanto
         espera a tela. Ele pode passar um pouco do ponto, por isso o final é contado.
         """
-        self._due = max(self._due + 1 / FRAME_RATE, time.perf_counter())
+        self._due = max(self._due + 1 / rate, time.perf_counter())
         left = self._due - time.perf_counter()
         if left > 0.002:
             time.sleep(left - 0.002)
         while time.perf_counter() < self._due:
             time.sleep(0)
+
+
+class FastWalk:
+    """Na caminhada, um quadro por atualização da tela, quando ela passa de 60 Hz.
+
+    Em economia de energia o macOS desce a tela para 60 Hz e continua informando 120.
+    Por isso o ritmo real é conferido, e quem não acompanha termina a caminhada a 60.
+    """
+
+    WINDOW = 30
+
+    def __init__(self, fastest: int) -> None:
+        self._fastest = max(FRAME_RATE, fastest)
+        self._rate = self._fastest
+        self._count = 0
+        self._began = 0.0
+
+    def rate(self, scrolls: bool, now: float) -> int:
+        """Quadros por segundo a entregar agora."""
+        if not scrolls:
+            self._rate, self._count = self._fastest, 0
+            return FRAME_RATE
+        if self._count % self.WINDOW == 0:
+            if self._count and now - self._began > self.WINDOW / self._rate * 1.3:
+                self._rate = FRAME_RATE
+            self._began = now
+        self._count += 1
+        return self._rate
 
 
 class Phase:

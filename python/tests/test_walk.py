@@ -2,7 +2,7 @@ import pytest
 
 from worklife.adinha import CYCLE, STANCE, blink, foot_position
 from worklife.motion import Gait, bounce
-from worklife.screen import Pace, Phase, Quality
+from worklife.screen import FRAME_RATE, FastWalk, Pace, Phase, Quality
 
 
 @pytest.mark.parametrize("stride", [0.4, 1])
@@ -107,3 +107,16 @@ def test_delivery_moves_only_when_the_wait_keeps_alternating():
     steady = [0.0001] * 30 + [0.008] + [0.0001] * 30
     assert not any(phase.is_uneven(wait) for wait in steady)
     assert any(phase.is_uneven(wait) for wait in [0.0012, 0.0012, 0.0001, 0.0001] * 5)
+
+
+def test_walk_follows_a_fast_screen_only_while_it_keeps_up():
+    """Se a tela informa 120 Hz e entrega 60, a caminhada volta ao ritmo normal."""
+    fast = FastWalk(120)
+    assert fast.rate(False, 0) == FRAME_RATE
+    assert {fast.rate(True, index / 120) for index in range(200)} == {120}
+    fast.rate(False, 2)
+    rates = [fast.rate(True, 3 + index / 60) for index in range(200)]
+    assert rates[0] == 120 and set(rates[40:]) == {FRAME_RATE}
+    fast.rate(False, 9)
+    assert fast.rate(True, 10) == 120
+    assert FastWalk(0).rate(True, 0) == FRAME_RATE
