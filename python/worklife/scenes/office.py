@@ -9,14 +9,16 @@ import pygame
 from worklife import adinha, theme
 from worklife.canvas import Canvas
 from worklife.flow import Step
-from worklife.motion import ease_in, ease_out, progress
+from worklife.motion import ease_in, ease_out, progress, spring
 from worklife.scenes.base import Scene
 from worklife.scenes.facade import iris
-from worklife.ui import Button, balloon
+from worklife.ui import Button, balloon, calendar
 
 ADINHA_X = 0.16
 GROUND = 0.93
-ADINHA_HEIGHT = 230
+ADINHA_HEIGHT = 250
+SIDE = 40  # respiro até a borda da tela
+LETTERS_PER_SECOND = 70
 
 
 class OfficeScene(Scene):
@@ -36,7 +38,7 @@ class OfficeScene(Scene):
         return 1.7 if self.step is Step.PREMISE else 0.2 if self.step is Step.BRIEFING else 0
 
     def skip(self) -> None:
-        self.time = max(self.time, self._balloon_at + 0.5)
+        self.time = max(self.time, self._balloon_at + 4)
 
     def update(self, delta: float) -> None:
         super().update(delta)
@@ -46,14 +48,19 @@ class OfficeScene(Scene):
     def draw(self, canvas: Canvas) -> None:
         canvas.background(self.chapter.background)
         x, ground = canvas.width * ADINHA_X, canvas.height * GROUND
+        if self.step is not Step.PREMISE:
+            self._draw_calendar(canvas)
         if self.step is Step.PREMISE and self.time < self._balloon_at + 0.4:
             self._draw_arrival(canvas, x, ground)
         else:
+            adinha.draw_shadow(canvas, x, ground, ADINHA_HEIGHT)
             pose = "happy" if self.step is Step.PREMISE else "normal"
             adinha.draw_idle(canvas, x, ground, ADINHA_HEIGHT, self.time, pose)
-        show = ease_out(progress(self.time, self._balloon_at, 0.35))
-        if show > 0:
-            self._draw_balloon(canvas, show)
+        if self.time > self._balloon_at:
+            if self.step is Step.QUESTION:
+                self._draw_question(canvas)
+            else:
+                self._draw_speech(canvas)
         if self.step is Step.PREMISE:
             iris(canvas, x, ground - 100, ease_in(progress(self.time, 0, 0.7)))
 
@@ -65,6 +72,7 @@ class OfficeScene(Scene):
             return
         bounce = progress(self.time, self.LAND, 0.5)
         squash = 1 - 0.32 * math.exp(-4 * bounce) * math.cos(bounce * 11)
+        adinha.draw_shadow(canvas, x, ground, ADINHA_HEIGHT)
         self._draw_dust(canvas, x, ground, bounce)
         pose = "fallFrame1" if self.time < self.TURN else "despair"
         adinha.draw(canvas, pose, x, ground, ADINHA_HEIGHT, squash)
@@ -83,97 +91,100 @@ class OfficeScene(Scene):
                     0.7 * (1 - t),
                 )
 
-    # ------------------------------------------------------------------ balão
+    def _draw_calendar(self, canvas: Canvas) -> None:
+        drop = spring(progress(self.time, 0.05, 0.6)) if self.step is Step.BRIEFING else 1
+        calendar(
+            canvas, 112, 24 - (1 - drop) * 130, self.chapter.month, self.chapter.topic, self.accent
+        )
 
-    def _draw_balloon(self, canvas: Canvas, show: float) -> None:
-        width = min(720, canvas.width * 0.6)
-        left = canvas.width * 0.30
-        inner = width - theme.MARGIN * 2 - 8
-        height = self._content(canvas, 0, 0, inner, draw=False)
-        rect = pygame.FRect(left, 0, width, height + theme.MARGIN * 2)
-        rect.centery = canvas.height * 0.46
-        # Em janelas altas o balão desce, para continuar perto da adinha.
-        rect.bottom = max(rect.bottom, canvas.height * GROUND - ADINHA_HEIGHT)
-        rect.y += (1 - show) * 24
-        tip = canvas.width * ADINHA_X + 104, canvas.height * GROUND - 196
-        balloon(canvas, rect, tip)
-        self._content(canvas, rect.x + theme.MARGIN + 4, rect.y + theme.MARGIN, inner, draw=True)
+    # ------------------------------------------------------------------ fala
 
-    def _content(self, canvas: Canvas, x: float, y: float, width: float, draw: bool) -> float:
-        """Mede ou desenha o conteúdo do balão. Devolve a altura total."""
-        if self.step is Step.QUESTION:
-            return self._question(canvas, x, y, width, draw)
-        story = self.story
+    def _mouth(self, canvas: Canvas) -> tuple[float, float]:
+        """De onde sai a fala: ao lado do rosto dela."""
+        return canvas.width * ADINHA_X + 122, canvas.height * GROUND - 122
+
+    def _draw_speech(self, canvas: Canvas) -> None:
+        """Balão baixo, na altura dela: a sala continua visível em cima."""
         premise = self.step is Step.PREMISE
-        source = story.premise if premise else self.chapter
-        top = y
-        if not premise:
-            y += self._eyebrow(canvas, x, y, width, draw)
-        y += canvas.paragraph(
-            source.headline, x, y, width, theme.TITLE + 4, weight="black", draw=draw, leading=1.2
-        )
-        y += 12
-        for text in source.body:
-            y += canvas.paragraph(text, x, y, width, theme.BODY + 2, theme.SECONDARY, draw=draw) + 8
-        y += 16
-        size = (
-            canvas.text_size(story.ui["continue"], theme.HEADLINE, "bold")[0] + 60,
-            theme.MIN_TARGET,
-        )
-        if draw:
-            rect = pygame.FRect(x + width - size[0], y, *size)
-            if not self.controls.buttons:
-                self.controls.buttons = [
-                    Button(rect, self._continue, story.ui["continue"], accent=self.accent)
-                ]
-            self.controls.buttons[0].rect = rect
-            self.controls.draw(canvas)
-        return y + size[1] - top
+        source = self.story.premise if premise else self.chapter
+        left = self._mouth(canvas)[0] + 34
+        width = min(720, canvas.width - left - SIDE)
+        inner = width - 76
+        time = self.time - self._balloon_at
+        reveal = int(time * LETTERS_PER_SECOND)
 
-    def _eyebrow(self, canvas: Canvas, x: float, y: float, width: float, draw: bool) -> float:
-        text = f"{self.chapter.month}  ·  {self.chapter.topic}"
-        return (
-            canvas.paragraph(text, x, y, width, theme.CAPTION + 2, self.accent, "bold", draw=draw)
-            + 4
-        )
+        def write(x: float, y: float, draw: bool) -> float:
+            top, budget = y, reveal
+            y += canvas.paragraph(
+                source.headline, x, y, inner, theme.TITLE, theme.INK, "display",
+                leading=1.2, draw=draw, reveal=budget,
+            ) + 8  # fmt: skip
+            budget -= len(source.headline)
+            for text in source.body:
+                y += canvas.paragraph(
+                    text, x, y, inner, theme.BODY + 1, theme.SECONDARY, "bold",
+                    draw=draw, reveal=max(0, budget),
+                ) + 4  # fmt: skip
+                budget -= len(text)
+            return y - top
 
-    def _question(self, canvas: Canvas, x: float, y: float, width: float, draw: bool) -> float:
-        top = y
-        y += self._eyebrow(canvas, x, y, width, draw)
-        y += canvas.paragraph(
-            self.story.question,
-            x,
-            y,
-            width,
-            theme.TITLE + 4,
-            weight="black",
-            draw=draw,
-            leading=1.2,
+        height = write(0, 0, draw=False) + 86
+        pop = 1 - ease_out(progress(time, 0, 0.25))
+        rect = pygame.FRect(
+            left, canvas.snap(canvas.height - 48 - height + pop * 26), width, height
         )
-        y += 18
-        if draw and not self.controls.buttons:
-            for index, option in enumerate(self.chapter.options):
-                self.controls.buttons.append(
-                    Button(
-                        pygame.FRect(0, 0, 1, 1),
-                        lambda index=index: self._choose(index),
-                        option.text,
-                        "option",
-                        self.accent,
-                        badge="AB"[index],
-                    )
+        balloon(canvas, rect, self._mouth(canvas))
+        write(rect.x + 38, rect.y + 28, draw=True)
+
+        if not self.controls.buttons:
+            label = self.story.ui["continue"]
+            self.controls.buttons = [Button(rect, self._continue, label, icon="play")]
+        # O botão morde a borda do balão, então não rouba espaço do texto.
+        button = self.controls.buttons[0]
+        size = button.width(canvas), theme.BUTTON_HEIGHT
+        button.rect = pygame.FRect(rect.right - size[0] - 30, rect.bottom - 42, *size)
+        self.controls.draw(canvas)
+
+    def _draw_question(self, canvas: Canvas) -> None:
+        """Pergunta curta no balão e respostas lado a lado, no chão da sala."""
+        options = self.chapter.options
+        if not self.controls.buttons:
+            self.controls.buttons = [
+                Button(
+                    pygame.FRect(0, 0, 1, 1),
+                    lambda index=index: self._choose(index),
+                    option.text,
+                    "option",
+                    theme.PAPER,
+                    badge="AB"[index],
                 )
-        for index, option in enumerate(self.chapter.options):
-            text = canvas.paragraph(
-                option.text, 0, 0, width - 92, theme.BODY, weight="bold", draw=False
+                for index, option in enumerate(options)
+            ]
+        left = canvas.width * ADINHA_X + 156
+        gap = 22
+        width = (canvas.width - left - SIDE - gap) / 2
+        texts = [
+            canvas.paragraph(option.text, 0, 0, width - 111, theme.BODY, weight="bold", draw=False)
+            for option in options
+        ]
+        height = max(100, max(texts) + 48)
+        top = canvas.height - 30 - height
+        for index, button in enumerate(self.controls.buttons):
+            enter = 1 - spring(progress(self.time, 0.12 + index * 0.1, 0.55))
+            button.rect = pygame.FRect(
+                left + index * (width + gap), top + enter * 60, width, height
             )
-            height = max(72, text + 32)
-            if draw:
-                self.controls.buttons[index].rect = pygame.FRect(x, y, width, height)
-            y += height + 12
-        if draw:
-            self.controls.draw(canvas)
-        return y - 12 - top
+
+        question = self.story.question
+        size = theme.TITLE + 2
+        ask = canvas.text_size(question, size, "display")
+        rect = pygame.FRect(left, top - ask[1] - 72, ask[0] + 84, ask[1] + 46)
+        balloon(canvas, rect, self._mouth_above(canvas))
+        canvas.text(question, rect.x + 42, rect.y + 23, size, theme.INK, "display")
+        self.controls.draw(canvas)
+
+    def _mouth_above(self, canvas: Canvas) -> tuple[float, float]:
+        return canvas.width * ADINHA_X + 116, canvas.height * GROUND - 172
 
     def _continue(self) -> None:
         self.game.audio.play("tap")
