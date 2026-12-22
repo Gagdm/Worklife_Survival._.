@@ -27,11 +27,11 @@ struct GameView: View {
                 if game.isPaused { PauseMenuView().transition(.opacity) }
             }
             .frame(width: stage.size.width, height: stage.size.height)
+            .environment(\.interfaceScale, stage.interface)
             .coordinateSpace(.named(Self.space))
             .ignoresSafeArea()
         }
         .background(.white)
-        .fontDesign(.rounded)
         .preferredColorScheme(.light)
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { game.setPaused(true) }
@@ -59,20 +59,12 @@ struct GameView: View {
     }
 
     private func pauseButton(_ stage: Stage) -> some View {
-        Button {
+        IconButton(icon: "pause.fill", label: game.story.ui.menu) {
             game.audio.play(.tap)
             game.setPaused(true)
-        } label: {
-            Image(systemName: "pause.fill")
-                .font(.headline)
-                .foregroundStyle(Theme.ink)
-                .frame(width: 44, height: 44)
-                .background(.white, in: .circle)
-                .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
         }
-        .accessibilityLabel(game.story.ui.menu)
         .accessibilityHidden(game.isPaused)
-        .padding(.leading, max(20, stage.insets.leading))
-        .padding(.top, max(20, stage.insets.top))
+        .padding(.leading, stage.controlInset.width)
+        .padding(.top, stage.controlInset.height)
     }
 }

@@ -3,58 +3,46 @@ import SwiftUI
 /// Menu de pausa: Voltar, Reiniciar e Mudo.
 struct PauseMenuView: View {
     @Environment(GameModel.self) private var game
+    @Environment(\.interfaceScale) private var scale
 
     var body: some View {
         let ui = game.story.ui
         let isMuted = game.audio.isMuted
         ZStack {
-            Color.black.opacity(0.45)
+            Theme.ink.opacity(0.5)
                 .ignoresSafeArea()
                 .onTapGesture { game.setPaused(false) }
                 .accessibilityHidden(true)
-            VStack(spacing: 18) {
+            VStack(spacing: 30 * scale) {
                 Text(ui.menu)
-                    .font(.title.weight(.black))
+                    .gameFont(.display, 44)
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                HStack(spacing: 14) {
-                    tile(ui.back, icon: "play.fill") { game.setPaused(false) }
-                    tile(ui.restart, icon: "arrow.counterclockwise") { game.restart() }
-                    tile(
-                        isMuted ? ui.unmute : ui.mute,
-                        icon: isMuted ? "speaker.wave.2.fill" : "speaker.slash.fill"
-                    ) { game.audio.toggleMute() }
+                HStack(spacing: 22 * scale) {
+                    TileButton(title: ui.back, icon: "play.fill", color: Theme.green) {
+                        game.audio.play(.tap)
+                        game.setPaused(false)
+                    }
+                    TileButton(
+                        title: ui.restart, icon: "arrow.counterclockwise", color: Theme.amber, ink: Theme.ink
+                    ) {
+                        game.audio.play(.tap)
+                        game.restart()
+                    }
+                    TileButton(
+                        title: isMuted ? ui.unmute : ui.mute,
+                        icon: isMuted ? "speaker.wave.2.fill" : "speaker.slash.fill", color: Theme.red
+                    ) {
+                        game.audio.play(.tap)
+                        game.audio.toggleMute()
+                    }
                 }
             }
-            .padding(26)
-            .cardBackground()
+            .padding(.horizontal, 40 * scale)
+            .padding(.top, 28 * scale)
+            .padding(.bottom, 46 * scale)
+            .background(KeyPlate(radius: 34, lip: 10))
             .accessibilityAddTraits(.isModal)
         }
-    }
-
-    private func tile(_ label: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button {
-            game.audio.play(.tap)
-            action()
-        } label: {
-            VStack(spacing: 14) {
-                Image(systemName: icon)
-                    .font(.system(size: 30, weight: .bold))
-                    .frame(height: 34)
-                Text(label)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .foregroundStyle(Theme.ink)
-            .padding(10)
-            .frame(width: 124, height: 124)
-            .background(
-                Theme.ink.opacity(0.06),
-                in: .rect(cornerRadius: Theme.controlRadius, style: .continuous)
-            )
-        }
-        .buttonStyle(.plain)
-        .hoverEffect()
     }
 }
