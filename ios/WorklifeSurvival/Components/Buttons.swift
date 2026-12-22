@@ -243,7 +243,7 @@ struct OptionButton: View {
                     .frame(width: 50 * scale, height: 50 * scale)
                     .background(Theme.red, in: .circle)
                     .overlay(Circle().strokeBorder(Theme.ink, lineWidth: Theme.outline * scale))
-                Text(text)
+                BalancedLines { Text(text.typeset) }
                     .gameFont(.bold, 20)
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.leading)

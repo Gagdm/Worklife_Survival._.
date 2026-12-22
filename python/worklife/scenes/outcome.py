@@ -187,7 +187,7 @@ class OutcomeScene(Scene):
         y += (
             canvas.paragraph(
                 chapter.case_name, x, y + shift, width, size * 1.9, theme.INK, "display",
-                alpha=show, draw=draw, leading=1.16,
+                alpha=show, draw=draw, balanced=False, leading=1.16,
             )
             + 6
         )  # fmt: skip
@@ -204,13 +204,22 @@ class OutcomeScene(Scene):
                     "bold",
                     alpha=show,
                     draw=draw,
+                    balanced=False,
                 )
                 + 8
             )
         show, shift = self._show(draw)
         y += (
             canvas.paragraph(
-                outcome.intro, x, y + shift, width, size, theme.SECONDARY, alpha=show, draw=draw
+                outcome.intro,
+                x,
+                y + shift,
+                width,
+                size,
+                theme.SECONDARY,
+                alpha=show,
+                draw=draw,
+                balanced=False,
             )
             + 14
         )
@@ -222,7 +231,15 @@ class OutcomeScene(Scene):
                 canvas.rounded(mark, 2.5, self.accent, show)
             y += (
                 canvas.paragraph(
-                    fact, x + 28, y + shift, width - 28, size, theme.INK, alpha=show, draw=draw
+                    fact,
+                    x + 28,
+                    y + shift,
+                    width - 28,
+                    size,
+                    theme.INK,
+                    alpha=show,
+                    draw=draw,
+                    balanced=False,
                 )
                 + 9
             )
@@ -240,6 +257,7 @@ class OutcomeScene(Scene):
                     "bold",
                     alpha=show,
                     draw=draw,
+                    balanced=False,
                 )
                 + 14
             )
@@ -252,7 +270,7 @@ class OutcomeScene(Scene):
             )
             height = (
                 title
-                + canvas.paragraph(self.story.lesson, 0, 0, text, size, draw=False)
+                + canvas.paragraph(self.story.lesson, 0, 0, text, size, draw=False, balanced=False)
                 + padding * 1.6
             )
             if draw:
@@ -278,6 +296,7 @@ class OutcomeScene(Scene):
                     theme.INK,
                     "bold",
                     alpha=show,
+                    balanced=False,
                 )
             y += height + 6
         return y - box.y

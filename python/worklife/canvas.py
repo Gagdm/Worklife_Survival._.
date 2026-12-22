@@ -120,23 +120,53 @@ def _polygon(points: tuple, color: tuple, detail: int) -> pygame.Surface:
     return pygame.transform.smoothscale(big, (width, height))
 
 
-@lru_cache(maxsize=512)
-def _wrap(text: str, limit: float, weight: str, pixels: int) -> list[str]:
-    measure = font(weight, pixels).size
-    lines, line = [], ""
-    for word in text.split():
-        candidate = f"{line} {word}".strip()
-        if line and measure(candidate)[0] > limit:
-            lines.append(line)
-            line = word
+def _typeset(text: str) -> list[str]:
+    """Separa as palavras, mantendo juntas as que não podem ficar sozinhas.
+
+    São as de uma letra, no fim de uma linha, e as últimas do parágrafo.
+    """
+    *words, line = text.split() or [""]
+    while words and len(line) < 12:
+        line = f"{words.pop()} {line}"
+    groups, loose = [], ""
+    for word in words:
+        loose += word
+        if len(word) == 1 and word.isalpha():
+            loose += " "
         else:
-            line = candidate
-    # Evita que a última linha fique com uma única palavra.
-    if lines and " " not in line:
-        head, _, tail = lines[-1].rpartition(" ")
-        if head and measure(f"{tail} {line}")[0] <= limit:
-            lines[-1], line = head, f"{tail} {line}"
-    return [*lines, line]
+            groups.append(loose)
+            loose = ""
+    return [*groups, loose + line]
+
+
+@lru_cache(maxsize=512)
+def _wrap(text: str, limit: float, weight: str, pixels: int, balanced: bool) -> list[str]:
+    measure = font(weight, pixels).size
+    words = _typeset(text)
+
+    def fill(width: float) -> list[str]:
+        lines = [words[0]]
+        for word in words[1:]:
+            candidate = f"{lines[-1]} {word}"
+            if measure(candidate)[0] > width:
+                lines.append(word)
+            else:
+                lines[-1] = candidate
+        return lines
+
+    lines = fill(limit)
+    if balanced and len(lines) > 1:
+        # Estreita até o limite em que o texto ganharia uma linha.
+        narrow, fits = limit / 2, limit
+        while fits - narrow > 2:
+            middle = (narrow + fits) / 2
+            attempt = fill(middle)
+            if len(attempt) > len(lines) or max(measure(line)[0] for line in attempt) > middle:
+                narrow = middle
+            else:
+                fits = middle
+        lines = fill(fits)
+    return lines
 
 
 class Canvas:
@@ -288,9 +318,6 @@ class Canvas:
         image, pad = _sign(text, self.px(size), color, ink)
         self._blit(image, round(x * self.scale - image.get_width() / 2), self.px(y) - pad, alpha)
 
-    def wrap(self, text: str, width: float, size: float, weight: str = "medium") -> list[str]:
-        return _wrap(text, width * self.scale, weight, self.px(size))
-
     def paragraph(
         self,
         text: str,
@@ -305,12 +332,14 @@ class Canvas:
         leading: float = 1.32,
         draw: bool = True,
         reveal: int | None = None,
+        balanced: bool = True,
     ) -> float:
         """Escreve com quebra de linha e devolve a altura ocupada.
 
+        `balanced` deixa as linhas com quase o mesmo comprimento.
         `reveal` limita quantas letras aparecem, sem mudar as quebras de linha.
         """
-        lines = self.wrap(text, width, size, weight)
+        lines = _wrap(text, width * self.scale, weight, self.px(size), balanced)
         if draw and alpha > 0:
             anchor = {"left": x, "center": x + width / 2, "right": x + width}[align]
             for index, line in enumerate(lines):

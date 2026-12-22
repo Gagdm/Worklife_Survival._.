@@ -2,6 +2,7 @@ import pygame
 import pytest
 
 from worklife.app import Game
+from worklife.canvas import Canvas, _wrap
 from worklife.flow import Step
 
 FRAME = 1 / 20
@@ -107,3 +108,12 @@ def test_ending_follows_the_score(score):
     game.advance()
     perfect = game.scene.message is game.story.credits
     assert perfect == (score == 4)
+
+
+def test_lines_are_balanced_without_loose_words() -> None:
+    canvas = Canvas(pygame.Surface((1280, 800)))
+    text = "A mensagem chegou às pessoas certas e o público amou."
+    lines = _wrap(text, 260, "bold", canvas.px(21), True)
+    assert " ".join(lines) == text
+    assert lines[-1].endswith("o público amou.")
+    assert not any(line.endswith(" e") for line in lines)

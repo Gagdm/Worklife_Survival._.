@@ -82,8 +82,13 @@ struct TypedText: View {
     let shown: Int
 
     var body: some View {
-        (Text(text.prefix(max(0, shown))) + Text(text.dropFirst(max(0, shown))).foregroundStyle(.clear))
-            .accessibilityLabel(text)
+        let line = text.typeset
+        let count = max(0, shown)
+        BalancedLines {
+            Text(line.prefix(count)) + Text(line.dropFirst(count)).foregroundStyle(.clear)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
     }
 }
 

@@ -76,11 +76,11 @@ struct OutcomeView: View {
                 }
             }
             VStack(spacing: 6 * scale) {
-                Text(outcome.headline)
+                BalancedLines { Text(outcome.headline.typeset) }
                     .gameFont(.display, isCorrect ? 44 : 29)
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text(outcome.message)
+                BalancedLines { Text(outcome.message.typeset) }
                     .gameFont(.bold, 21)
                     .foregroundStyle(Theme.secondary)
             }
@@ -100,14 +100,16 @@ struct OutcomeView: View {
 
     /// Folha de jornal com o caso real, do tamanho do conteúdo.
     private func page(_ chapter: Story.Chapter, _ outcome: Story.Outcome, isCorrect: Bool) -> some View {
-        // A letra diminui um pouco, até 13 pt, antes de precisar de rolagem.
-        let sizes = [22.0, 20.5, 19, 18, 16.5, 15].filter { $0 * scale >= 13 }
+        // A letra diminui um pouco, até 12 pt, antes de precisar de rolagem.
+        let sizes = [22.0, 20.5, 19, 18, 16.5, 15].filter { $0 * scale >= 12 }
         return ViewThatFits(in: .vertical) {
             ForEach(sizes, id: \.self) { size in
                 details(chapter, outcome, isCorrect: isCorrect, size: size)
             }
             ScrollView { details(chapter, outcome, isCorrect: isCorrect, size: 20) }
-                .padding(.bottom, 16 * scale)
+                .contentMargins(.bottom, 40 * scale, for: .scrollContent)
+                .mask { softEdges }
+                .padding(.bottom, 22 * scale)
                 .scrollIndicatorsFlash(onAppear: true)
         }
         .padding(.bottom, 42 * scale) // espaço para o botão e a folhinha dele
@@ -120,6 +122,17 @@ struct OutcomeView: View {
             .offset(x: -30 * scale, y: 24 * scale)
         }
         .frame(maxHeight: .infinity)
+    }
+
+    /// Ao rolar, o texto some aos poucos nas bordas, sem linhas cortadas ao meio.
+    private var softEdges: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: 26 * scale)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 54 * scale)
+        }
     }
 
     /// Uma segunda folha torta atrás dá volume sem precisar de sombra.
@@ -149,11 +162,11 @@ struct OutcomeView: View {
                 .accessibilityAddTraits(.isHeader)
                 .modifier(Appearing(order: 0, isVisible: isVisible))
             if let contrast = outcome.contrast {
-                Text(contrast)
+                Text(contrast.typeset)
                     .gameFont(.bold, size + 1)
                     .modifier(Appearing(order: 1, isVisible: isVisible))
             }
-            Text(outcome.intro)
+            Text(outcome.intro.typeset)
                 .foregroundStyle(Theme.secondary)
                 .modifier(Appearing(order: 2, isVisible: isVisible))
             ForEach(Array(chapter.case.facts.enumerated()), id: \.offset) { index, fact in
@@ -162,13 +175,13 @@ struct OutcomeView: View {
                         .fill(accent)
                         .frame(width: 14 * scale, height: 5 * scale)
                         .offset(y: -size * 0.3 * scale)
-                    Text(fact)
+                    Text(fact.typeset)
                 }
                 .accessibilityElement(children: .combine)
                 .modifier(Appearing(order: 3 + index, isVisible: isVisible))
             }
             if let conclusion = outcome.conclusion {
-                Text(conclusion)
+                Text(conclusion.typeset)
                     .gameFont(.bold, size)
                     .modifier(Appearing(order: 7, isVisible: isVisible))
             }
@@ -177,7 +190,7 @@ struct OutcomeView: View {
                     Text(game.story.ui.learned)
                         .gameFont(.bold, 17)
                         .foregroundStyle(accent)
-                    Text(game.story.lesson).gameFont(.bold, size)
+                    Text(game.story.lesson.typeset).gameFont(.bold, size)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16 * scale)
