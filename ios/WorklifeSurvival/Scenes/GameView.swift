@@ -21,9 +21,10 @@ struct GameView: View {
                 scene(stage)
                     .frame(width: stage.size.width, height: stage.size.height)
                     .clipped()
+                    .disabled(game.isPaused)
                     .allowsHitTesting(!game.isPaused)
                     .accessibilityHidden(game.isPaused)
-                if game.flow.canPause { pauseButton(stage) }
+                if game.flow.canPause { controls(stage) }
                 if game.isPaused { PauseMenuView().transition(.opacity) }
             }
             .frame(width: stage.size.width, height: stage.size.height)
@@ -58,10 +59,17 @@ struct GameView: View {
         }
     }
 
-    private func pauseButton(_ stage: Stage) -> some View {
-        IconButton(icon: "pause.fill", label: game.story.ui.menu) {
-            game.audio.play(.tap)
-            game.setPaused(true)
+    /// Pausa e placar, no canto de cima.
+    private func controls(_ stage: Stage) -> some View {
+        HStack(spacing: Stage.controlGap * stage.interface) {
+            IconButton(icon: "pause.fill", label: game.story.ui.menu) {
+                game.audio.play(.tap)
+                game.setPaused(true)
+            }
+            .disabled(game.isPaused)
+            ScoreView(
+                results: game.results, total: game.story.chapters.count, label: game.story.ui.score
+            )
         }
         .accessibilityHidden(game.isPaused)
         .padding(.leading, stage.controlInset.width)
