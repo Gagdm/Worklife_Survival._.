@@ -1,7 +1,7 @@
 """Componentes de interface: botões, balões, placas e ícones.
 
 Tudo parte da mesma receita, tirada da adinha: traço escuro como o dos óculos,
-papel creme como o brilho da maçã e uma folhinha. Os botões são teclas que
+papel creme como o brilho da maçã e o talo com a folhinha. Os botões são teclas que
 afundam ao toque, ideia que vem dos botões da primeira versão.
 """
 
@@ -15,12 +15,8 @@ import pygame
 
 from worklife import theme
 from worklife.canvas import Canvas
-
-
-def _around(x: float, y: float, points: list, size: float, turn: float = 0) -> list:
-    """Coloca um desenho feito em torno de (0, 0) na tela."""
-    cos, sin = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-    return [(x + (a * cos - b * sin) * size, y + (a * sin + b * cos) * size) for a, b in points]
+from worklife.fruit import apple, around, sprout, still_apple
+from worklife.motion import ease_out, progress
 
 
 def icon(canvas: Canvas, name: str, x: float, y: float, size: float, color: tuple) -> None:
@@ -31,19 +27,19 @@ def icon(canvas: Canvas, name: str, x: float, y: float, size: float, color: tupl
             bar = pygame.FRect(x + side * h * 0.48 - h * 0.24, y - h * 0.75, h * 0.48, h * 1.5)
             canvas.rounded(bar, h * 0.18, color)
     elif name == "play":
-        canvas.polygon(_around(x, y, [(-0.55, -0.8), (0.85, 0), (-0.55, 0.8)], h), color)
+        canvas.polygon(around(x, y, [(-0.55, -0.8), (0.85, 0), (-0.55, 0.8)], h), color)
     elif name == "restart":
         # Três quartos de volta, com a ponta da seta no fim do arco.
         arc = [math.radians(-40 + step * 15) for step in range(19)]
         outer = [(math.cos(a) * 0.86, math.sin(a) * 0.86) for a in arc]
         inner = [(math.cos(a) * 0.48, math.sin(a) * 0.48) for a in reversed(arc)]
-        canvas.polygon(_around(x, y + h * 0.06, outer + inner, h), color)
+        canvas.polygon(around(x, y + h * 0.06, outer + inner, h), color)
         canvas.polygon(
-            _around(x, y + h * 0.06, [(0.1, -0.62), (0.94, -1.02), (0.98, -0.1)], h), color
+            around(x, y + h * 0.06, [(0.1, -0.62), (0.94, -1.02), (0.98, -0.1)], h), color
         )
     elif name in {"sound", "muted"}:
         speaker = [(-0.95, -0.3), (-0.55, -0.3), (-0.05, -0.78), (-0.05, 0.78), (-0.55, 0.3)]
-        canvas.polygon(_around(x, y, [*speaker, (-0.95, 0.3)], h), color)
+        canvas.polygon(around(x, y, [*speaker, (-0.95, 0.3)], h), color)
         if name == "sound":
             for reach, half in ((0.3, 0.3), (0.66, 0.6)):
                 bar = pygame.FRect(x + reach * h - h * 0.1, y - half * h, h * 0.2, half * 2 * h)
@@ -51,22 +47,7 @@ def icon(canvas: Canvas, name: str, x: float, y: float, size: float, color: tupl
         else:
             stroke = [(-0.4, -0.1), (0.4, -0.1), (0.4, 0.1), (-0.4, 0.1)]
             for turn in (45, -45):
-                canvas.polygon(_around(x + h * 0.55, y, stroke, h, turn), color)
-
-
-def leaf(canvas: Canvas, x: float, y: float, size: float, sway: float = 0) -> None:
-    """A folhinha da adinha, que brota de todos os botões. (x, y) é a base."""
-    stem = [(-0.1, 0.12), (-0.16, -0.5), (0.14, -0.56), (0.12, 0.12)]
-    blade = []
-    for step in range(21):
-        a = math.pi * 2 * step / 20
-        # Elipse apontada nas duas extremidades.
-        blade.append((0.56 + 0.52 * math.cos(a), -0.34 - 0.27 * math.sin(a) * abs(math.sin(a))))
-    turn = -24 + sway
-    border = [(0.56 + (px - 0.56) * 1.24, -0.34 + (py + 0.34) * 1.42) for px, py in blade]
-    canvas.polygon(_around(x, y, border, size, turn), theme.INK)
-    canvas.polygon(_around(x, y, blade, size, turn), theme.LEAF)
-    canvas.polygon(_around(x, y, stem, size), theme.INK)
+                canvas.polygon(around(x + h * 0.55, y, stroke, h, turn), color)
 
 
 def plate(
@@ -117,8 +98,8 @@ class Button:
         active = hovered or focused
         color = theme.mix(self.color, theme.WHITE, 0.14 if active and not pressed else 0)
         sink = theme.LIP - 2 if pressed else 0
-        sprout = min(30, rect.height * 0.5)
-        leaf(canvas, rect.right - radius - sprout * 0.75, rect.y + sink + 4, sprout, -14 * active)
+        size = min(30, rect.height * 0.5)
+        sprout(canvas, rect.right - radius - size * 0.62, rect.y + sink + 3, size, -14 * active)
         face = plate(canvas, rect, radius, color, theme.LIP, sink)
         _shine(canvas, face, color)
         # Texto claro só onde o fundo é escuro o bastante para ler bem.
@@ -273,6 +254,34 @@ def balloon(canvas: Canvas, rect: pygame.FRect, tip: tuple, side: str = "left") 
     canvas.polygon(_tail(base, reach, 17 + line, side), theme.INK)
     canvas.polygon(blob(rect), theme.PAPER)
     canvas.polygon(_tail(base, tip, 17, side), theme.PAPER)
+
+
+SLOT = 46  # espaço de cada maçã no placar
+
+
+def scoreboard(
+    canvas: Canvas, x: float, y: float, results: list[bool], total: int, time: float
+) -> None:
+    """Uma maçã por mês. `time` conta os segundos desde a última resposta."""
+    rect = pygame.FRect(x, y, SLOT * total + 28, theme.BUTTON_HEIGHT)
+    plate(canvas, rect, 20, theme.PAPER, 5)
+    for index in range(total):
+        center = rect.x + 14 + SLOT * (index + 0.5)
+        result = results[index] if index < len(results) else None
+        size, squash, middle = 31, 1.0, rect.y + 34
+        if index == len(results) - 1 and time < 1.4:
+            # A maçã pula, muda de cor no alto e cai de volta.
+            jump = progress(time, 0.45, 0.45)
+            if jump < 0.5:
+                result = None
+            middle -= 20 * math.sin(jump * math.pi)
+            landing = progress(time, 0.9, 0.5)
+            if 0 < landing < 1:
+                squash = 1 - 0.3 * math.cos(landing * 9) * (1 - ease_out(landing))
+            size *= 1 + 0.25 * math.sin(jump * math.pi)
+            apple(canvas, center, middle, size, result, squash)
+        else:
+            still_apple(canvas, center, middle, size, result)
 
 
 def calendar(canvas: Canvas, x: float, y: float, month: str, topic: str, accent: tuple) -> None:

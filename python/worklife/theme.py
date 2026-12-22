@@ -15,6 +15,7 @@ WHITE = (255, 255, 255)
 RED = (218, 52, 23)
 PAPER = (255, 246, 226)  # o creme do brilho da maçã
 LEAF = (150, 222, 12)
+STAR = (255, 211, 92)
 GREEN = (62, 130, 32)  # avançar
 AMBER = (255, 185, 78)  # pausar e recomeçar
 TITLE_INK = (62, 27, 4)

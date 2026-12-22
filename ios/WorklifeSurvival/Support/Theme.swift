@@ -13,6 +13,7 @@ enum Theme {
     static let leaf = Color(150, 222, 12)
     static let green = Color(62, 130, 32) // avançar
     static let amber = Color(255, 185, 78) // pausar e recomeçar
+    static let star = Color(255, 211, 92)
     static let titleInk = Color(62, 27, 4)
     static let dusk = Color(40, 34, 60)
 
