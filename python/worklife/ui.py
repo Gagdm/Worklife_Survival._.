@@ -1,7 +1,13 @@
-"""Componentes de interface: cartões, botões, balões e ícones."""
+"""Componentes de interface: botões, balões, placas e ícones.
+
+Tudo parte da mesma receita, tirada da adinha: traço escuro como o dos óculos,
+papel creme como o brilho da maçã e uma folhinha. Os botões são teclas que
+afundam ao toque, ideia que vem dos botões da primeira versão.
+"""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -11,126 +17,148 @@ from worklife import theme
 from worklife.canvas import Canvas
 
 
+def _around(x: float, y: float, points: list, size: float, turn: float = 0) -> list:
+    """Coloca um desenho feito em torno de (0, 0) na tela."""
+    cos, sin = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    return [(x + (a * cos - b * sin) * size, y + (a * sin + b * cos) * size) for a, b in points]
+
+
 def icon(canvas: Canvas, name: str, x: float, y: float, size: float, color: tuple) -> None:
-    """Ícones simples, centralizados em (x, y)."""
+    """Ícones cheios e arredondados, centralizados em (x, y)."""
     h = size / 2
     if name == "pause":
         for side in (-1, 1):
-            bar = pygame.FRect(x + side * h * 0.45 - h * 0.18, y - h * 0.7, h * 0.36, h * 1.4)
-            canvas.rounded(bar, h * 0.12, color)
+            bar = pygame.FRect(x + side * h * 0.48 - h * 0.24, y - h * 0.75, h * 0.48, h * 1.5)
+            canvas.rounded(bar, h * 0.18, color)
     elif name == "play":
-        canvas.polygon(
-            [(x - h * 0.5, y - h * 0.75), (x + h * 0.8, y), (x - h * 0.5, y + h * 0.75)], color
-        )
+        canvas.polygon(_around(x, y, [(-0.55, -0.8), (0.85, 0), (-0.55, 0.8)], h), color)
     elif name == "restart":
-        surface = pygame.Surface((400, 400), pygame.SRCALPHA)
-        surface.fill((*color, 0))
-        pygame.draw.circle(surface, color, (200, 210), 140, 44, True, True, True, False)
-        pygame.draw.circle(surface, color, (200, 210), 140, 44, False, False, False, True)
-        pygame.draw.polygon(surface, color, [(200, 0), (200, 184), (92, 92)])
-        surface = pygame.transform.flip(surface, True, False)
-        image = pygame.transform.smoothscale(surface, (canvas.px(size), canvas.px(size)))
-        canvas.surface.blit(image, (canvas.px(x - h), canvas.px(y - h)))
+        # Três quartos de volta, com a ponta da seta no fim do arco.
+        arc = [math.radians(-40 + step * 15) for step in range(19)]
+        outer = [(math.cos(a) * 0.86, math.sin(a) * 0.86) for a in arc]
+        inner = [(math.cos(a) * 0.48, math.sin(a) * 0.48) for a in reversed(arc)]
+        canvas.polygon(_around(x, y + h * 0.06, outer + inner, h), color)
+        canvas.polygon(
+            _around(x, y + h * 0.06, [(0.1, -0.62), (0.94, -1.02), (0.98, -0.1)], h), color
+        )
     elif name in {"sound", "muted"}:
-        points = [
-            (-0.9, -0.28),
-            (-0.5, -0.28),
-            (-0.05, -0.7),
-            (-0.05, 0.7),
-            (-0.5, 0.28),
-            (-0.9, 0.28),
-        ]
-        canvas.polygon([(x + px * h, y + py * h) for px, py in points], color)
+        speaker = [(-0.95, -0.3), (-0.55, -0.3), (-0.05, -0.78), (-0.05, 0.78), (-0.55, 0.3)]
+        canvas.polygon(_around(x, y, [*speaker, (-0.95, 0.3)], h), color)
         if name == "sound":
-            for reach, half in ((0.3, 0.28), (0.62, 0.55)):
-                bar = pygame.FRect(x + reach * h - h * 0.07, y - half * h, h * 0.15, half * 2 * h)
-                canvas.rounded(bar, h * 0.07, color)
+            for reach, half in ((0.3, 0.3), (0.66, 0.6)):
+                bar = pygame.FRect(x + reach * h - h * 0.1, y - half * h, h * 0.2, half * 2 * h)
+                canvas.rounded(bar, h * 0.1, color)
         else:
-            w = 0.09
-            for flip in (1, -1):
-                cross = [
-                    (0.2 - w, -0.32 + w),
-                    (0.2 + w, -0.32 - w),
-                    (0.84 + w, 0.32 - w),
-                    (0.84 - w, 0.32 + w),
-                ]
-                canvas.polygon([(x + px * h, y + py * h * flip) for px, py in cross], color)
+            stroke = [(-0.4, -0.1), (0.4, -0.1), (0.4, 0.1), (-0.4, 0.1)]
+            for turn in (45, -45):
+                canvas.polygon(_around(x + h * 0.55, y, stroke, h, turn), color)
+
+
+def leaf(canvas: Canvas, x: float, y: float, size: float, sway: float = 0) -> None:
+    """A folhinha da adinha, que brota de todos os botões. (x, y) é a base."""
+    stem = [(-0.1, 0.12), (-0.16, -0.5), (0.14, -0.56), (0.12, 0.12)]
+    blade = []
+    for step in range(21):
+        a = math.pi * 2 * step / 20
+        # Elipse apontada nas duas extremidades.
+        blade.append((0.56 + 0.52 * math.cos(a), -0.34 - 0.27 * math.sin(a) * abs(math.sin(a))))
+    turn = -24 + sway
+    border = [(0.56 + (px - 0.56) * 1.24, -0.34 + (py + 0.34) * 1.42) for px, py in blade]
+    canvas.polygon(_around(x, y, border, size, turn), theme.INK)
+    canvas.polygon(_around(x, y, blade, size, turn), theme.LEAF)
+    canvas.polygon(_around(x, y, stem, size), theme.INK)
+
+
+def plate(
+    canvas: Canvas, rect: pygame.FRect, radius: float, color: tuple, lip: float, sink: float = 0
+) -> pygame.FRect:
+    """Peça com contorno e borda grossa embaixo. Devolve a área da frente."""
+    line = theme.OUTLINE
+    canvas.rounded(pygame.FRect(rect.x, rect.y + sink, rect.w, rect.h - sink), radius, theme.INK)
+    inside = pygame.FRect(
+        rect.x + line, rect.y + line + sink, rect.w - line * 2, rect.h - line * 2 - sink
+    )
+    canvas.rounded(inside, radius - line, theme.mix(color, theme.INK, 0.34))
+    face = pygame.FRect(inside.x, inside.y, inside.w, inside.h - lip + sink)
+    canvas.rounded(face, radius - line, color)
+    return face
+
+
+def _shine(canvas: Canvas, face: pygame.FRect, color: tuple) -> None:
+    """O brilho da maçã, no mesmo canto em todos os botões."""
+    light = theme.mix(color, theme.WHITE, 0.55)
+    y = face.y + 6
+    canvas.rounded(pygame.FRect(face.x + 24, y, 20, 5), 2.5, light)
+    canvas.rounded(pygame.FRect(face.x + 13, y + 1, 7, 5), 2.5, light)
 
 
 @dataclass
 class Button:
-    """Área clicável com estados de foco, passagem do mouse e pressionado."""
+    """Tecla com estados de foco, passagem do mouse e pressionado."""
 
     rect: pygame.FRect
     action: Callable[[], None]
     label: str = ""
     style: str = "filled"
-    accent: tuple = theme.INK
+    color: tuple = theme.GREEN
     badge: str = ""
     icon: str = ""
+    size: float = theme.HEADLINE
 
-    def draw(
-        self, canvas: Canvas, hovered: bool, pressed: bool, focused: bool, alpha: float = 1
-    ) -> None:
-        rect = self.rect.copy()
-        if pressed:
-            rect.inflate_ip(-rect.width * 0.02, -rect.height * 0.05)
+    def width(self, canvas: Canvas) -> float:
+        """Largura natural do botão com texto."""
+        return canvas.text_size(self.label, self.size, "display")[0] + 68 + 34 * bool(self.icon)
+
+    def draw(self, canvas: Canvas, hovered: bool, pressed: bool, focused: bool) -> None:
+        rect = self.rect
+        radius = min(24, rect.height * 0.34)
         if focused:
-            canvas.rounded(rect.inflate(8, 8), theme.RADIUS_CONTROL + 4, self.accent, 0.45 * alpha)
-        getattr(self, f"_draw_{self.style}")(canvas, rect, hovered or focused, pressed, alpha)
+            canvas.rounded(rect.inflate(14, 14), radius + 7, theme.WHITE)
+        active = hovered or focused
+        color = theme.mix(self.color, theme.WHITE, 0.14 if active and not pressed else 0)
+        sink = theme.LIP - 2 if pressed else 0
+        sprout = min(30, rect.height * 0.5)
+        leaf(canvas, rect.right - radius - sprout * 0.75, rect.y + sink + 4, sprout, -14 * active)
+        face = plate(canvas, rect, radius, color, theme.LIP, sink)
+        _shine(canvas, face, color)
+        # Texto claro só onde o fundo é escuro o bastante para ler bem.
+        ink = theme.WHITE if sum(self.color) < 420 else theme.INK
+        getattr(self, f"_draw_{self.style}")(canvas, face, ink)
 
-    def _draw_filled(self, canvas, rect, hovered, pressed, alpha) -> None:
-        shade = 0.22 if pressed else 0.12 if hovered else 0
-        color = theme.mix(self.accent, theme.INK, shade)
-        canvas.rounded(rect, rect.height / 2, color, alpha)
-        top = rect.centery - theme.HEADLINE * 0.72
-        canvas.text(
-            self.label, rect.centerx, top, theme.HEADLINE, theme.WHITE, "bold", "center", alpha
-        )
+    def _title(self, canvas: Canvas, x: float, y: float, ink: tuple) -> None:
+        height = canvas.text_size(self.label, self.size, "display")[1]
+        canvas.text(self.label, x, y - height / 2, self.size, ink, "display", "center")
 
-    def _draw_option(self, canvas, rect, hovered, pressed, alpha) -> None:
-        strength = 0.24 if pressed else 0.16 if hovered else 0.08
-        canvas.rounded(
-            rect, theme.RADIUS_CONTROL, theme.mix(theme.WHITE, self.accent, strength), alpha
-        )
-        x = rect.x + 36
-        canvas.circle(x, rect.centery, 17, self.accent, alpha)
-        canvas.text(self.badge, x, rect.centery - 12, 17, theme.WHITE, "black", "center", alpha)
-        width = rect.width - 92
+    def _draw_filled(self, canvas: Canvas, face: pygame.FRect, ink: tuple) -> None:
+        shift = 17 if self.icon else 0
+        self._title(canvas, face.centerx - shift, face.centery, ink)
+        if self.icon:
+            icon(canvas, self.icon, face.right - 34, face.centery, self.size * 0.86, ink)
+
+    def _draw_option(self, canvas: Canvas, face: pygame.FRect, ink: tuple) -> None:
+        x = face.x + 46
+        canvas.circle(x, face.centery, 25, theme.INK)
+        canvas.circle(x, face.centery, 25 - theme.OUTLINE, theme.RED)
+        height = canvas.text_size(self.badge, 24, "display")[1]
+        canvas.text(self.badge, x, face.centery - height / 2, 24, theme.WHITE, "display", "center")
+        width = face.width - 104
         height = canvas.paragraph(self.label, 0, 0, width, theme.BODY, weight="bold", draw=False)
         canvas.paragraph(
             self.label,
-            rect.x + 68,
-            rect.centery - height / 2,
+            face.x + 84,
+            face.centery - height / 2,
             width,
             theme.BODY,
-            weight="bold",
-            alpha=alpha,
-        )
-
-    def _draw_round(self, canvas, rect, hovered, pressed, alpha) -> None:
-        canvas.shadow(rect, rect.height / 2, 8, 45)
-        color = theme.mix(theme.WHITE, theme.INK, 0.12 if pressed or hovered else 0)
-        canvas.rounded(rect, rect.height / 2, color, alpha)
-        icon(canvas, self.icon, rect.centerx, rect.centery, 26, theme.INK)
-
-    def _draw_tile(self, canvas, rect, hovered, pressed, alpha) -> None:
-        strength = 0.14 if pressed else 0.09 if hovered else 0.05
-        canvas.rounded(rect, 22, theme.mix(theme.WHITE, theme.INK, strength), alpha)
-        icon(canvas, self.icon, rect.centerx, rect.y + rect.height * 0.4, 46, theme.INK)
-        canvas.text(
-            self.label,
-            rect.centerx,
-            rect.bottom - 48,
-            theme.HEADLINE,
-            theme.INK,
+            ink,
             "bold",
-            "center",
-            alpha,
         )
 
-    def _draw_hidden(self, canvas, rect, hovered, pressed, alpha) -> None:
-        """A cena desenha o botão por conta própria."""
+    def _draw_square(self, canvas: Canvas, face: pygame.FRect, ink: tuple) -> None:
+        icon(canvas, self.icon, face.centerx, face.centery + 1, face.height * 0.56, ink)
+
+    def _draw_tile(self, canvas: Canvas, face: pygame.FRect, ink: tuple) -> None:
+        icon(canvas, self.icon, face.centerx, face.y + face.height * 0.42, 56, ink)
+        self._title(canvas, face.centerx, face.bottom - 32, ink)
 
 
 class ButtonGroup:
@@ -148,11 +176,9 @@ class ButtonGroup:
     def is_pressed(self, index: int) -> bool:
         return self.pressed == index and self.is_hovered(index)
 
-    def draw(self, canvas: Canvas, alpha: float = 1) -> None:
+    def draw(self, canvas: Canvas) -> None:
         for index, button in enumerate(self.buttons):
-            button.draw(
-                canvas, self.is_hovered(index), self.is_pressed(index), self.focus == index, alpha
-            )
+            button.draw(canvas, self.is_hovered(index), self.is_pressed(index), self.focus == index)
 
     def _hit(self) -> int | None:
         return next((i for i in range(len(self.buttons)) if self.is_hovered(i)), None)
@@ -197,13 +223,72 @@ class ButtonGroup:
         return True
 
 
-def card(canvas: Canvas, rect: pygame.FRect) -> None:
-    canvas.shadow(rect, theme.RADIUS_CARD)
-    canvas.rounded(rect, theme.RADIUS_CARD, theme.WHITE)
+# --------------------------------------------------------------------------- balão
 
 
-def balloon(canvas: Canvas, rect: pygame.FRect, tip: tuple[float, float]) -> None:
-    """Balão de fala: um cartão com a ponta virada para quem fala, à esquerda."""
-    card(canvas, rect)
-    base = rect.bottom - 58
-    canvas.polygon([(rect.x + 3, base - 22), (rect.x + 3, base + 22), tip], theme.WHITE)
+def blob(rect: pygame.FRect, grow: float = 0) -> list:
+    """Contorno recortado à mão: um retângulo macio, um pouco irregular."""
+    points = []
+    a, b = rect.width / 2 + grow, rect.height / 2 + grow
+    corner = 2 / 6.5
+    for step in range(96):
+        angle = math.tau * step / 96
+        cos, sin = math.cos(angle), math.sin(angle)
+        wobble = 1 + 0.008 * math.sin(3 * angle + 1.1) + 0.006 * math.sin(5 * angle)
+        x = math.copysign(abs(cos) ** corner, cos) * a
+        y = math.copysign(abs(sin) ** (corner * 1.15), sin) * b
+        points.append((rect.centerx + x * wobble, rect.centery + y * wobble))
+    return points
+
+
+def _tail(base: tuple, tip: tuple, half: float, side: str) -> list:
+    """Rabicho curvo, como nos quadrinhos, da borda do balão até quem fala."""
+    across = (0, half) if side == "left" else (half, 0)
+    bend = (tip[0] - base[0]) * 0.35, (tip[1] - base[1]) * 0.75
+    if side == "left":
+        bend = (tip[0] - base[0]) * 0.6, (tip[1] - base[1]) * 0.15
+    middle = base[0] + bend[0], base[1] + bend[1]
+    start = base[0] - across[0], base[1] - across[1]
+    end = base[0] + across[0], base[1] + across[1]
+
+    def curve(a: tuple, b: tuple) -> list:
+        return [
+            tuple((1 - t) ** 2 * a[i] + 2 * t * (1 - t) * middle[i] + t * t * b[i] for i in (0, 1))
+            for t in (step / 10 for step in range(11))
+        ]
+
+    return curve(start, tip) + curve(tip, end)
+
+
+def balloon(canvas: Canvas, rect: pygame.FRect, tip: tuple, side: str = "left") -> None:
+    """Balão de fala. `side` é a borda de onde sai o rabicho: left ou bottom."""
+    line = theme.OUTLINE
+    if side == "left":
+        base = rect.x + 16, min(max(tip[1] + 8, rect.y + 40), rect.bottom - 40)
+        reach = tip[0] - line * 2.2, tip[1]
+    else:
+        base = min(max(tip[0] + 26, rect.x + 60), rect.right - 60), rect.bottom - 14
+        reach = tip[0], tip[1] + line * 2.2
+    canvas.polygon(blob(rect, line), theme.INK)
+    canvas.polygon(_tail(base, reach, 17 + line, side), theme.INK)
+    canvas.polygon(blob(rect), theme.PAPER)
+    canvas.polygon(_tail(base, tip, 17, side), theme.PAPER)
+
+
+def calendar(canvas: Canvas, x: float, y: float, month: str, topic: str, accent: tuple) -> None:
+    """Folhinha de parede com o mês e o assunto do capítulo."""
+    small, large = 16, 25
+    width = max(
+        canvas.text_size(month, small, "bold")[0], canvas.text_size(topic, large, "display")[0]
+    )
+    rect = pygame.FRect(x, y, width + 48, 84)
+    plate(canvas, rect, 14, theme.PAPER, 5)
+    line = theme.OUTLINE
+    strip = pygame.FRect(rect.x + line, rect.y + line, rect.w - line * 2, 27)
+    canvas.rounded(strip, 14 - line, accent)
+    canvas.rect(pygame.FRect(strip.x, strip.y + 12, strip.w, 16), accent)
+    canvas.text(month, rect.centerx, rect.y + 5.5, small, theme.WHITE, "bold", "center")
+    canvas.text(topic, rect.centerx, rect.y + 37, large, theme.INK, "display", "center")
+    for ring in (rect.x + 22, rect.right - 22):
+        canvas.rounded(pygame.FRect(ring - 4, rect.y - 8, 8, 19), 4, theme.INK)
+        canvas.rounded(pygame.FRect(ring - 1.5, rect.y - 5.5, 3, 11), 1.5, theme.PAPER)
