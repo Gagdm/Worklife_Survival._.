@@ -1,4 +1,5 @@
 import CoreText
+import ImageIO
 import os
 import SwiftUI
 import UIKit
@@ -33,6 +34,32 @@ enum SharedAssets {
                 for level in [1, 2, 4] { _ = reduced(name, level: level) }
             }
         }
+    }
+
+    /// Lê uma imagem e entrega os pixels prontos.
+    ///
+    /// `preparingForDisplay` não serve para WebP: registra o erro -17102 e devolve a
+    /// imagem ainda comprimida, que é decodificada de novo quando vai para a tela.
+    static func decode(_ path: String) -> UIImage? {
+        guard
+            let source = CGImageSourceCreateWithURL(url("images/\(path).webp") as CFURL, nil),
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { return nil }
+        return bitmap(image, height: image.height)
+    }
+
+    private static func bitmap(_ image: CGImage, height: Int) -> UIImage? {
+        let isOpaque = [.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
+        let alpha: CGImageAlphaInfo = isOpaque ? .noneSkipFirst : .premultipliedFirst
+        let width = max(1, image.width * height / image.height)
+        // Mesmo formato da tela, para seguir direto para a placa de vídeo.
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+            bitmapInfo: alpha.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        ) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage().map { UIImage(cgImage: $0) }
     }
 
     /// Cenário reduzido uma única vez para o tamanho exato da tela.
@@ -89,21 +116,18 @@ enum SharedAssets {
         guard level > 1 else { return original }
         let key = "\(name)@\(level)" as NSString
         if let cached = cache.object(forKey: key) { return cached }
-        let size = CGSize(
-            width: original.size.width / CGFloat(level), height: original.size.height / CGFloat(level)
-        )
-        let reduced = original.preparingThumbnail(of: size) ?? original
+        guard let image = original.cgImage else { return original }
+        let reduced = bitmap(image, height: max(1, image.height / level)) ?? original
         cache.setObject(reduced, forKey: key)
         return reduced
     }
 
     static func uiImage(_ name: String) -> UIImage {
         if let cached = cache.object(forKey: name as NSString) { return cached }
-        guard let image = UIImage(contentsOfFile: url("images/\(name).webp").path()) else {
+        guard let ready = decode(name) else {
             assertionFailure("Imagem ausente: \(name)")
             return UIImage()
         }
-        let ready = image.preparingForDisplay() ?? image
         cache.setObject(ready, forKey: name as NSString)
         return ready
     }
@@ -139,10 +163,10 @@ final class FrameStrip {
     private func load(_ index: Int) {
         requested.insert(index)
         let name = String(format: "%03d", index)
-        let path = SharedAssets.url("images/animations/\(animation)/\(name).webp").path()
+        let path = "animations/\(animation)/\(name)"
         Task { [weak self] in
             let image = await Task.detached(priority: .userInitiated) {
-                UIImage(contentsOfFile: path)?.preparingForDisplay()
+                SharedAssets.decode(path)
             }.value
             self?.frames[index] = image
         }
