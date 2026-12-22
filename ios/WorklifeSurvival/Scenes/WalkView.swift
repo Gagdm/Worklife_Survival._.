@@ -10,7 +10,7 @@ struct WalkView: View {
     let stage: Stage
 
     /// Telas largas têm mais chão, então a caminhada dura um pouco mais.
-    private var walk: Double { min(5.4, max(3.8, stage.size.width / stage.adinhaHeight * 0.82)) }
+    private var walk: Double { min(6, max(4.4, stage.size.width / stage.adinhaHeight * 0.94)) }
     private var duration: Double { Self.start + walk + 0.3 }
 
     var body: some View {

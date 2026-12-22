@@ -211,8 +211,8 @@ def draw_reaction(
 
 # ------------------------------------------------------------------ caminhada
 
-STANCE = 0.46  # parte do ciclo em que o pé fica apoiado
-STRIDE = 118  # alcance do pé, para a frente e para trás, em unidades da moldura
+STANCE = 0.4  # parte do ciclo em que o pé fica apoiado
+STRIDE = 78  # alcance do pé, para a frente e para trás, em unidades da moldura
 CYCLE = STRIDE / STANCE / BODY_HEIGHT  # distância por ciclo, para uma adinha de altura 1
 
 
@@ -228,39 +228,13 @@ def foot_position(phase: float, stride: float) -> tuple[float, float, float]:
         t = phase / STANCE
         heel = max(0.0, 1 - t / 0.18) * -12
         toe = max(0.0, (t - 0.72) / 0.28) ** 2 * 20
-        return reach * (1 - 2 * t), toe * 0.35 * stride, (heel + toe) * stride
+        return reach * (1 - 2 * t), toe * 0.25 * stride, (heel + toe) * stride
     t = (phase - STANCE) / (1 - STANCE)
     # Curva de Hermite: entra e sai do ar na velocidade do chão, sem tranco.
     slope = -2 * reach * (1 - STANCE) / STANCE
     a, b = t * t * (3 - 2 * t), t * (1 - t) * (1 - 2 * t)
-    lift = 19 * math.sin(math.pi * t**0.85) + 7 * (1 - t) ** 3
+    lift = 15 * math.sin(math.pi * t**0.85) + 5 * (1 - t) ** 3
     return -reach + 2 * reach * a + slope * b, lift * stride, (20 - 32 * a) * stride
-
-
-def _limb(points: list, width: float) -> list:
-    """Contorno de um membro: uma linha curva grossa, com a ponta redonda."""
-    (x0, y0), (x1, y1), (x2, y2) = points
-    left, right = [], []
-    for step in range(9):
-        t = step / 8
-        x = (1 - t) ** 2 * x0 + 2 * t * (1 - t) * x1 + t * t * x2
-        y = (1 - t) ** 2 * y0 + 2 * t * (1 - t) * y1 + t * t * y2
-        dx = (1 - t) * (x1 - x0) + t * (x2 - x1)
-        dy = (1 - t) * (y1 - y0) + t * (y2 - y1)
-        size = math.hypot(dx, dy) or 1
-        nx, ny = -dy / size * width / 2, dx / size * width / 2
-        left.append((x + nx, y + ny))
-        right.append((x - nx, y - ny))
-    # Meia-volta no fim, para o tornozelo se juntar ao pé sem quina.
-    start = math.atan2(ny, nx)
-    cap = [
-        (
-            x2 + math.cos(start - math.pi * i / 6) * width / 2,
-            y2 + math.sin(start - math.pi * i / 6) * width / 2,
-        )
-        for i in range(1, 6)
-    ]
-    return left + cap + right[::-1]
 
 
 @cache
@@ -293,7 +267,7 @@ def draw_walking(
     unit = height / BODY_HEIGHT
     # Passinho saltitante: 1 com o peso sobre um pé, -1 no ar, entre um pé e outro.
     beat = math.cos(4 * math.pi * (phase - STANCE / 2 - 0.02))
-    drop = 5 * beat * stride - 7 * min(1, stride * 2)
+    drop = 4 * beat * stride - 3 * min(1, stride * 2)
     squash = 1 - 0.03 * beat * stride
     roll = 3.4 * math.sin(2 * math.pi * phase) * stride + 2.6 * stride
     left, top = x - 262 * unit, ground - 424 * unit
@@ -302,23 +276,20 @@ def draw_walking(
         return left + px * unit, top + py * unit
 
     def leg(step: float, hip: float, color: tuple) -> None:
+        """Pezinho curto e redondo, como o da pose parada, meio escondido no corpo."""
         reach, lift, tilt = foot_position(step, stride)
-        foot = hip + reach, 407 - lift
-        knee = hip + reach * 0.5 + lift * 0.4, 392 - lift * 0.6
-        canvas.polygon(_limb([at(hip, 370 + drop), at(*knee), at(*foot)], 46 * unit), color)
-        sole = []
-        for index in range(25):
-            a = math.tau * index / 24
-            # Pé arredondado: mais alto no calcanhar, mais fino na ponta.
-            px, py = math.cos(a) * 29 + 5, math.sin(a) * (18 - 2 * math.cos(a))
-            r = math.radians(tilt)
-            sole.append(
+        turn = math.radians(tilt * 0.6)
+        foot = []
+        for index in range(36):
+            a = math.tau * index / 36
+            px, py = math.cos(a) * 31, math.sin(a) * 34
+            foot.append(
                 at(
-                    foot[0] + px * math.cos(r) - py * math.sin(r),
-                    foot[1] + px * math.sin(r) + py * math.cos(r),
+                    hip + reach + px * math.cos(turn) - py * math.sin(turn),
+                    391 - lift + px * math.sin(turn) + py * math.cos(turn),
                 )
             )
-        canvas.polygon(sole, color)
+        canvas.polygon(foot, color)
 
     def part(name: str, pivot: tuple, spot: tuple, angle: float, tint: int = 255) -> None:
         """Peça em imagem, girada em torno do pivô (em unidades da moldura)."""
@@ -345,8 +316,8 @@ def draw_walking(
 
     swing = math.cos(2 * math.pi * (phase - 0.05)) * stride
     part("walkArm", (30, 20), on_body(424, 262), 30 * swing + roll, 210)
-    leg(phase + 0.5, 284, FAR_SIDE)
-    leg(phase, 238, theme.RED)
+    leg(phase + 0.5, 288, FAR_SIDE)
+    leg(phase, 236, theme.RED)
     part("walkBody", (262, 396), (262, 396 + drop), roll)
     # A folha chega um pouco depois do corpo, como uma antena.
     late = 7 * math.sin(4 * math.pi * (phase - 0.13)) * stride

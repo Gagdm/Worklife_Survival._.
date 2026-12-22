@@ -256,9 +256,9 @@ struct AdinhaShadow: View {
 /// Medidas do passo, iguais às de `adinha.py`.
 enum Footstep {
     /// Parte do ciclo em que o pé fica apoiado.
-    static let stance = 0.46
+    static let stance = 0.4
     /// Alcance do pé, para a frente e para trás, em unidades da moldura.
-    static let reach = 118.0
+    static let reach = 78.0
     /// Distância por ciclo, para uma adinha de altura 1.
     static let cycle = reach / stance / Double(AdinhaView.bodyHeight)
 
@@ -273,14 +273,14 @@ enum Footstep {
             let t = phase / stance
             let heel = max(0, 1 - t / 0.18) * -12
             let toe = pow(max(0, (t - 0.72) / 0.28), 2) * 20
-            return (half * (1 - 2 * t), toe * 0.35 * stride, (heel + toe) * stride)
+            return (half * (1 - 2 * t), toe * 0.25 * stride, (heel + toe) * stride)
         }
         let t = (phase - stance) / (1 - stance)
         // Curva de Hermite: entra e sai do ar na velocidade do chão, sem tranco.
         let slope = -2 * half * (1 - stance) / stance
         let forward = t * t * (3 - 2 * t)
         let blend = t * (1 - t) * (1 - 2 * t)
-        let lift = 19 * sin(.pi * pow(t, 0.85)) + 7 * pow(1 - t, 3)
+        let lift = 15 * sin(.pi * pow(t, 0.85)) + 5 * pow(1 - t, 3)
         return (-half + 2 * half * forward + slope * blend, lift * stride, (20 - 32 * forward) * stride)
     }
 }
@@ -308,33 +308,21 @@ struct WalkingAdinhaView: View {
         let (phase, stride) = (step.phase, step.stride)
         // Passinho saltitante: 1 com o peso sobre um pé, -1 no ar, entre um pé e outro.
         let beat = cos(4 * .pi * (phase - Footstep.stance / 2 - 0.02))
-        let drop = 5 * beat * stride - 7 * min(1, stride * 2)
+        let drop = 4 * beat * stride - 3 * min(1, stride * 2)
         let squash = 1 - 0.03 * beat * stride
         let roll = 3.4 * sin(2 * .pi * phase) * stride + 2.6 * stride
 
+        /// Pezinho curto e redondo, como o da pose parada, meio escondido no corpo.
         func leg(_ phase: Double, hip: Double, isFar: Bool) {
             let (advance, lift, tilt) = Footstep.position(phase: phase, stride: stride)
-            let foot = CGPoint(x: hip + advance, y: 407 - lift)
-            let knee = CGPoint(x: hip + advance * 0.5 + lift * 0.4, y: 392 - lift * 0.6)
-            // O lado de trás fica mais escuro, para dar profundidade.
-            let color = GraphicsContext.Shading.color(isFar ? Color(179, 43, 19) : Theme.red)
-            let limb = Path { path in
-                path.move(to: CGPoint(x: hip, y: 370 + drop))
-                path.addQuadCurve(to: foot, control: knee)
-            }
-            context.stroke(limb, with: color, style: StrokeStyle(lineWidth: 46, lineCap: .round))
-            // Pé arredondado: mais alto no calcanhar, mais fino na ponta.
-            let sole = Path { path in
-                path.addLines((0..<32).map { index in
-                    let angle = Double(index) / 32 * 2 * .pi
-                    return CGPoint(x: cos(angle) * 29 + 5, y: sin(angle) * (18 - 2 * cos(angle)))
-                })
-                path.closeSubpath()
-            }
             var layer = context
-            layer.translateBy(x: foot.x, y: foot.y)
-            layer.rotate(by: .degrees(tilt))
-            layer.fill(sole, with: color)
+            layer.translateBy(x: hip + advance, y: 391 - lift)
+            layer.rotate(by: .degrees(tilt * 0.6))
+            // O lado de trás fica mais escuro, para dar profundidade.
+            layer.fill(
+                Path(ellipseIn: CGRect(x: -31, y: -34, width: 62, height: 68)),
+                with: .color(isFar ? Color(179, 43, 19) : Theme.red)
+            )
         }
 
         /// Peça em imagem, girada em torno do pivô.
@@ -367,8 +355,8 @@ struct WalkingAdinhaView: View {
         let shoulder = CGPoint(x: 30, y: 20)
         let swing = cos(2 * .pi * (phase - 0.05)) * stride
         part("walkArm", size: arm, pivot: shoulder, at: onBody(424, 262), degrees: 30 * swing + roll, tint: 0.82)
-        leg(phase + 0.5, hip: 284, isFar: true)
-        leg(phase, hip: 238, isFar: false)
+        leg(phase + 0.5, hip: 288, isFar: true)
+        leg(phase, hip: 236, isFar: false)
         let waist = CGPoint(x: 262, y: 396)
         part("walkBody", pivot: waist, at: CGPoint(x: 262, y: 396 + drop), degrees: roll, squash: squash)
         // A folha chega um pouco depois do corpo, como uma antena.
