@@ -369,6 +369,7 @@ struct GardenView: View {
             }
             .frame(width: camera.size.width, height: height)
             .position(x: camera.size.width / 2, y: top + height / 2)
+            .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
     }
