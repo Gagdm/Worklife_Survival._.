@@ -1,8 +1,8 @@
-"""Janela e apresentação dos quadros, no ritmo da tela.
+"""Janela e apresentação dos quadros, em ritmo constante.
 
-`Window.flip` não espera a tela: o laço marcava o tempo sozinho e alguns quadros
-ficavam um ciclo a mais, o que aparecia como tremor na caminhada. Aqui o jogo
-desenha em uma superfície comum e a placa de vídeo a mostra em sincronia.
+`Window.flip` não espera a tela, e a sincronia da placa de vídeo sozinha também não
+basta: em tela cheia o macOS aceita um quadro a cada 8 ms e alterna quadros curtos e
+longos. Aqui o jogo entrega um quadro a cada 1/60 s, e a tela o mostra em sincronia.
 """
 
 from __future__ import annotations
@@ -23,15 +23,12 @@ class Screen:
         self.window = pygame.Window(title, size, resizable=True, allow_high_dpi=True)
         os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "1")  # amplia com suavidade
         self._renderer = video.Renderer(self.window, vsync=True)
-        self._clock = pygame.time.Clock()
         self.quality = 1.0
         self.upload = 0.003  # segundos para enviar um quadro à placa de vídeo
-        self._wait = self._frame = self._shown = 0.0
+        self._due = time.perf_counter()
         self._texture: video.Texture | None = None
         self.surface = pygame.Surface(size, depth=32)
         self.refresh()
-        self.measure()
-        self._frame, self._shown = self._pace, time.perf_counter()
 
     def refresh(self) -> pygame.Surface:
         """Superfície do tamanho da janela, em pixels. Muda quando a janela muda.
@@ -44,48 +41,30 @@ class Screen:
             self._texture = video.Texture(self._renderer, size, depth=32, streaming=True)
         return self.surface
 
-    def measure(self) -> None:
-        """Mede a tela e decide quantas atualizações dela cada quadro ocupa.
-
-        São duas em 120 Hz e uma em 60 Hz. A taxa que o sistema informa não serve:
-        com o Modo Pouca Energia o Mac cai para 60 Hz e continua informando 120.
-        """
-        waits = []
-        for _ in range(9):
-            before = time.perf_counter()
-            if self._texture:
-                self._texture.draw()
-            self._renderer.present()
-            waits.append(time.perf_counter() - before)
-        # As primeiras não esperam: só enchem a fila. O limite cobre o driver sem sincronia.
-        self._beat = max(1 / 250, sorted(waits[4:])[2])
-        self._cycles = max(1, round(1 / self._beat / FRAME_RATE)) if self._beat > 1 / 240 else 1
-        self._pace = self._cycles * self._beat
-
     def present(self) -> None:
         before = time.perf_counter()
         self._texture.update(self.surface)
         self.upload += (time.perf_counter() - before - self.upload) * 0.2
-        for _ in range(self._cycles):
-            before = time.perf_counter()
-            self._texture.draw()
-            self._renderer.present()
-        now = time.perf_counter()
-        # A última espera é um ciclo da tela. Se ela mudou de ritmo, mede de novo.
-        self._wait += (now - before - self._wait) * 0.2
-        self._frame += (now - self._shown - self._frame) * 0.1
-        self._shown = now
-        slower = self._cycles > 1 and self._wait > self._beat * 1.5
-        faster = self._beat > 1 / 240 and self._frame < self._pace * 0.75
-        if slower or faster:
-            self.measure()
-            self._wait, self._frame = 0.0, self._pace
-        # Com a janela escondida a tela não segura o laço; o relógio segura.
-        self._clock.tick(FRAME_RATE * 1.6)
+        self._texture.draw()
+        self._wait_turn()
+        self._renderer.present()
+
+    def _wait_turn(self) -> None:
+        """Espera a hora deste quadro. Quem se atrasa sai na hora e recomeça a contagem.
+
+        `sleep` deixa o Python livre para a música, o que `present` não faz enquanto
+        espera a tela. Ele pode passar um pouco do ponto, por isso o final é contado.
+        """
+        self._due = max(self._due + 1 / FRAME_RATE, time.perf_counter())
+        left = self._due - time.perf_counter()
+        if left > 0.002:
+            time.sleep(left - 0.002)
+        while time.perf_counter() < self._due:
+            time.sleep(0)
 
 
 class Quality:
-    """Diminui a resolução quando o computador não dá conta de 60 quadros por segundo.
+    """Ajusta a resolução ao que o computador aguenta a 60 quadros por segundo.
 
     Em um notebook na bateria o processador cai quase pela metade. Um desenho um
     pouco menos nítido em movimento incomoda muito menos do que um jogo travado.
@@ -93,24 +72,56 @@ class Quality:
 
     WINDOW = 90
     LOWEST = 0.55
+    BUDGET = 0.95 / FRAME_RATE
 
     def __init__(self) -> None:
         self._costs: list[float] = []
+        self._moment: tuple = ()
+        self._part = 0
+        self._known: dict[tuple, float] = {}  # custo de cada trecho em resolução cheia
 
-    def step(self, cost: float, current: float) -> float:
-        """`cost` é o tempo de trabalho do quadro, sem contar a espera pela tela."""
+    def step(self, cost: float, current: float, moment: tuple = ()) -> float:
+        """Resolução ideal. `cost` é o trabalho do quadro, sem a espera pela tela.
+
+        `moment` diz qual cena está na tela. Só o mesmo trecho da mesma cena mostra se
+        o computador ficou mais rápido, já que uma cena leve não prova nada.
+        """
+        if moment != self._moment:
+            self._moment, self._part = moment, 0
+            self._costs.clear()
         self._costs.append(cost)
         if len(self._costs) < self.WINDOW:
             return current
         late = sorted(self._costs)[int(self.WINDOW * 0.7)]
         self._costs.clear()
-        return self.fitting(late, current)
+        self._part += 1
+        faster = False
+        if moment and self._part <= 3:
+            faster = self._learn((*moment, self._part), late / current**2)
+        if late > self.BUDGET:
+            return self.fitting(late, current)
+        if faster:
+            best = (self.BUDGET * 0.85 / max(self._known.values())) ** 0.5
+            return max(current, min(1.0, best))
+        return current
+
+    def learn_heaviest(self, cost: float, current: float) -> None:
+        """Guarda o custo da cena mais pesada, medido antes de o jogo começar."""
+        self._known = {("heaviest",): cost / current**2}
+
+    def _learn(self, part: tuple, full: float) -> bool:
+        """Compara com a última vez neste trecho. Diz se há bem mais folga do que antes."""
+        known = self._known.setdefault(part, full)
+        ratio = full / known
+        if 0.75 < ratio < 1.33:
+            return False
+        self._known = {key: value * ratio for key, value in self._known.items()}
+        return ratio < 1
 
     def fitting(self, cost: float, current: float) -> float:
-        budget = 0.95 / FRAME_RATE
-        if cost <= budget:
+        if cost <= self.BUDGET:
             return current
-        return max(self.LOWEST, current * max(0.7, (budget * 0.85 / cost) ** 0.5))
+        return max(self.LOWEST, current * max(0.7, (self.BUDGET * 0.85 / cost) ** 0.5))
 
 
 class Pace:

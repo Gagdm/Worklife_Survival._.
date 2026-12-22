@@ -71,3 +71,21 @@ def test_resolution_drops_only_when_frames_are_late():
     for _ in range(quality.WINDOW * 6):
         current = quality.step(0.022 * current**2, current)
     assert 0.7 < current < 0.9
+
+
+def test_resolution_returns_when_the_computer_gets_faster():
+    """Ligado na tomada, o mesmo trecho custa a metade. Uma cena leve não conta."""
+
+    def play(quality, scene, cost, current):
+        for _ in range(quality.WINDOW):
+            wanted = quality.step(cost * current**2, current, (scene,))
+        return wanted
+
+    quality = Quality()
+    quality.learn_heaviest(0.026, 1)
+    assert play(quality, "walk", 0.010, 0.7) == 0.7
+    assert play(quality, "menu", 0.003, 0.7) == 0.7
+    assert play(quality, "walk", 0.011, 0.7) == 0.7
+    current = play(quality, "menu", 0.003, 0.7)
+    assert play(quality, "walk", 0.005, current) > 0.95
+    assert play(quality, "menu", 0.0015, 1) == 1

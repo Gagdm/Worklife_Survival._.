@@ -33,6 +33,8 @@ class Game:
         self.screen = Screen(self.story.title, size)
         self.window = self.screen.window
         self.canvas = Canvas(self.screen.surface)
+        self.quality = Quality()
+        self._best_quality = self.screen.quality
         self.window.set_icon(load_image("icon"))
         self.audio = Audio()
         self.running = True
@@ -118,8 +120,6 @@ class Game:
     def _handle_window(self, event: pygame.Event) -> bool:
         if event.type == pygame.QUIT:
             self.running = False
-        elif event.type == pygame.WINDOWDISPLAYCHANGED:
-            self.screen.measure()
         elif event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
             self.fullscreen = not self.fullscreen
             if self.fullscreen:
@@ -134,7 +134,8 @@ class Game:
         """Acompanha a janela, que pode mudar de tamanho a qualquer momento."""
         surface = self.screen.refresh()
         if surface is not self.canvas.surface:
-            self._previous = None
+            if self._previous:
+                self._previous = pygame.transform.smoothscale(self._previous, surface.get_size())
             self.canvas = Canvas(surface)
 
     def _prepare_backgrounds(self) -> None:
@@ -209,15 +210,31 @@ class Game:
         """Prepara a tela inicial e escolhe a resolução que este computador aguenta."""
         for _ in range(3):
             cost = FacadeScene(self).warm_up(self.canvas) + self.screen.upload
-            quality = Quality().fitting(cost, self.screen.quality)
+            self.quality.learn_heaviest(cost, self.screen.quality)
+            # Com o jogo rodando, o mesmo desenho custa um pouco mais do que aqui.
+            quality = self.quality.fitting(cost * 1.15, self.screen.quality)
             if quality == self.screen.quality:
-                return
+                break
             self.screen.quality = quality
             self._refresh_canvas()
+        self._best_quality = self.screen.quality
+
+    def _adjust_quality(self, cost: float) -> None:
+        """Troca a resolução com a pergunta parada na tela, onde a troca não aparece.
+
+        Só um atraso grande não espera: aí o jogo já está travando.
+        """
+        current = self.screen.quality
+        best = self.quality.step(cost, current, (self.flow.step,))
+        if best != current:
+            self._best_quality = best
+        is_still = self.flow.step is Step.QUESTION and self.scene.time > 0.8
+        if is_still or self._best_quality < current * 0.8:
+            self.screen.quality = self._best_quality
 
     def run(self) -> None:
         self._warm_up()
-        pace, quality, before = Pace(), Quality(), time.perf_counter()
+        pace, before = Pace(), time.perf_counter()
         while self.running:
             now = time.perf_counter()
             delta = pace.step(now - before)
@@ -228,8 +245,7 @@ class Game:
             self.draw()
             self._prepare_backgrounds()
             self._prepare_outcomes()
-            cost = time.perf_counter() - now + self.screen.upload
-            self.screen.quality = quality.step(cost, self.screen.quality)
+            self._adjust_quality(time.perf_counter() - now + self.screen.upload)
             self.screen.present()
 
 
