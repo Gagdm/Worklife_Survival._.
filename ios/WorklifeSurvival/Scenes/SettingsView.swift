@@ -14,10 +14,10 @@ struct SettingsView: View {
                 .onTapGesture { game.setSettings(shown: false) }
                 .accessibilityHidden(true)
             // As opções e os créditos ocupam a mesma placa, que não muda de tamanho.
-            ZStack {
-                options.opacity(showsCredits ? 0 : 1).accessibilityHidden(showsCredits)
-                if showsCredits { credits }
-            }
+            options
+                .opacity(showsCredits ? 0 : 1)
+                .accessibilityHidden(showsCredits)
+                .overlay { if showsCredits { credits } }
             .padding(.horizontal, 40 * scale)
             .padding(.top, 28 * scale)
             .padding(.bottom, 46 * scale)
