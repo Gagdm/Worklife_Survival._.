@@ -1,6 +1,6 @@
 [project]
 name = "worklife-survival"
-version = "2.0.0"
+version = "2.0.1"
 description = "Joguinho sobre decisões no trabalho, com a Adinha"
 requires-python = ">=3.9"
 dependencies = ["pygame-ce>=2.5.3"]
