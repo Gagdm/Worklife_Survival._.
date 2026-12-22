@@ -62,7 +62,7 @@ struct SettingsView: View {
 
     private var credits: some View {
         let story = game.story
-        return VStack(spacing: 14 * scale) {
+        return VStack(spacing: 10 * scale) {
             title(story.ui.credits)
             ForEach(story.team, id: \.self) { name in
                 Text(name)
@@ -71,9 +71,14 @@ struct SettingsView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
-            Text("\(story.studio.name) · \(story.academy.name) \(story.academy.years)")
-                .gameFont(.bold, 19)
-                .foregroundStyle(Theme.secondary)
+            VStack(spacing: 4 * scale) {
+                Text(story.challenge)
+                Text("\(story.studio.name) · \(story.academy.name) \(story.academy.years)")
+            }
+            .gameFont(.bold, 19)
+            .foregroundStyle(Theme.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             Spacer(minLength: 0)
         }
         .overlay(alignment: .bottom) {

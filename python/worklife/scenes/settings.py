@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from worklife.app import Game
 
 NAME = 27
-ROW = 45
+ROW = 41
 
 
 class SettingsMenu:
@@ -78,12 +78,13 @@ class SettingsMenu:
     def _draw_credits(self, canvas: Canvas, rect: pygame.FRect) -> None:
         for index, name in enumerate(self.game.story.team):
             canvas.text(
-                name, rect.centerx, rect.y + 96 + index * ROW, NAME, theme.INK, "bold", "center"
+                name, rect.centerx, rect.y + 92 + index * ROW, NAME, theme.INK, "bold", "center"
             )
         story = self.game.story
         origin = f"{story.studio['name']} · {story.academy['name']} {story.academy['years']}"
-        y = rect.y + 104 + len(story.team) * ROW
-        canvas.text(origin, rect.centerx, y, theme.BODY, theme.SECONDARY, "bold", "center")
+        y = rect.y + 98 + len(story.team) * ROW
+        for index, line in enumerate((story.challenge, origin)):
+            canvas.text(line, rect.centerx, y + index * 28, 21, theme.SECONDARY, "bold", "center")
         back = self.controls.buttons[0]
         width = back.width(canvas)
         back.rect = pygame.FRect(

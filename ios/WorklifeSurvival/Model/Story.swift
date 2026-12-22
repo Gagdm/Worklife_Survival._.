@@ -103,6 +103,7 @@ struct Story: Decodable {
     let credits: Message
     let creditsWithMistakes: Message
     let team: [String] // quem fez o jogo, na tela de créditos
+    let challenge: String // desafio da Academy em que o jogo nasceu
     let ui: Labels
 
     static func load() throws -> Story {

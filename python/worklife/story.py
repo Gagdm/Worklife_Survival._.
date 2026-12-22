@@ -65,6 +65,7 @@ class Story:
     credits: Message
     credits_with_mistakes: Message
     team: tuple[str, ...]  # quem fez o jogo, na tela de créditos
+    challenge: str  # desafio da Academy em que o jogo nasceu
     ui: dict[str, str]
 
 
@@ -106,5 +107,6 @@ def load_story(path: Path = SHARED / "content" / "story.json") -> Story:
         credits=_message(data["credits"]),
         credits_with_mistakes=_message(data["creditsWithMistakes"]),
         team=tuple(data["team"]),
+        challenge=data["challenge"],
         ui=data["ui"],
     )
