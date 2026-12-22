@@ -48,10 +48,14 @@ class Gait:
             t = (index + 0.5) / self.STEPS * duration
             speeds.append(ease_in_out(min(1, t / 0.4, (duration - t) / 0.5)))
         unit = distance / sum(speeds)
+        strides = [max(0.35, speed) for speed in speeds]
+        turns = sum(speed * unit / (cycle * stride) for speed, stride in zip(speeds, strides))
+        # Ajusta a passada para terminar com os pés juntos, como começou.
+        fit = turns / max(0.5, round(turns * 2) / 2)
         self._rows = [(0.0, 0.25, 0.0)]
         travelled, phase = 0.0, 0.25
-        for speed in speeds:
-            stride = max(0.35, speed)
+        for speed, stride in zip(speeds, strides):
+            stride *= fit
             travelled += speed * unit
             phase += speed * unit / (cycle * stride)
             self._rows.append((travelled, phase, stride))

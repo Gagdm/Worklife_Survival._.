@@ -69,9 +69,9 @@ enum Eyelid {
     private static let lenses = [CGPoint(x: 175.6, y: 225), CGPoint(x: 341.8, y: 225)]
     private static let radius = 67.0
     // Uma piscada, em segundos.
-    private static let close = 0.15
-    private static let hold = 0.07
-    private static let open = 0.25
+    private static let close = 0.08
+    private static let hold = 0.04
+    private static let open = 0.14
     private static let winkHold = 0.38
     /// Trecho da piscadinha em que o olho está totalmente fechado.
     static let winkClosed = close..<(close + winkHold)
@@ -79,7 +79,7 @@ enum Eyelid {
     /// Piscadas em intervalos desiguais; uma delas é dupla, como a de gente.
     static func blink(at time: Double) -> Double {
         let moment = time.truncatingRemainder(dividingBy: 11)
-        return [2.4, 6.3, 6.85].map { closed(moment - $0, hold: hold) }.max() ?? 0
+        return [2.4, 6.3, 6.64].map { closed(moment - $0, hold: hold) }.max() ?? 0
     }
 
     static func wink(at time: Double) -> Double { closed(time, hold: winkHold) }
@@ -256,9 +256,9 @@ struct AdinhaShadow: View {
 /// Medidas do passo, iguais às de `adinha.py`.
 enum Footstep {
     /// Parte do ciclo em que o pé fica apoiado.
-    static let stance = 0.4
+    static let stance = 0.5
     /// Alcance do pé, para a frente e para trás, em unidades da moldura.
-    static let reach = 78.0
+    static let reach = 114.0
     /// Distância por ciclo, para uma adinha de altura 1.
     static let cycle = reach / stance / Double(AdinhaView.bodyHeight)
 
@@ -306,11 +306,11 @@ struct WalkingAdinhaView: View {
     /// Daqui em diante, tudo em unidades da moldura do desenho (510 × 450).
     private func draw(in context: GraphicsContext, unit: CGFloat) {
         let (phase, stride) = (step.phase, step.stride)
-        // Passinho saltitante: 1 com o peso sobre um pé, -1 no ar, entre um pé e outro.
-        let beat = cos(4 * .pi * (phase - Footstep.stance / 2 - 0.02))
-        let drop = 4 * beat * stride - 3 * min(1, stride * 2)
-        let squash = 1 - 0.03 * beat * stride
-        let roll = 3.4 * sin(2 * .pi * phase) * stride + 2.6 * stride
+        // O corpo sobe quando um pé passa pelo outro e desce quando os dois estão no
+        // chão. Tudo se repete a cada passo, igual para os dois lados: senão, ela manca.
+        let beat = 4 * .pi * (phase - Footstep.stance / 2)
+        let drop = -(1 + 3.5 * cos(beat)) * stride
+        let roll = (2.4 + 0.9 * sin(beat)) * stride
 
         /// Pezinho curto e redondo, como o da pose parada, meio escondido no corpo.
         func leg(_ phase: Double, hip: Double, isFar: Bool) {
@@ -328,12 +328,11 @@ struct WalkingAdinhaView: View {
         /// Peça em imagem, girada em torno do pivô.
         func part(
             _ name: String, size: CGSize = AdinhaView.frame, pivot: CGPoint, at point: CGPoint,
-            degrees: Double, squash: Double = 1, tint: Double = 1
+            degrees: Double, tint: Double = 1
         ) {
             var layer = context
             layer.translateBy(x: point.x, y: point.y)
             layer.rotate(by: .degrees(degrees))
-            layer.scaleBy(x: 1 / squash, y: squash)
             if tint < 1 { layer.addFilter(.colorMultiply(Color(white: tint))) }
             layer.draw(
                 SharedAssets.image("adinha/\(name)", height: size.height * unit),
@@ -341,9 +340,9 @@ struct WalkingAdinhaView: View {
             )
         }
 
-        /// Leva um ponto do corpo para onde ele está depois de girar e achatar.
+        /// Leva um ponto do corpo para onde ele está depois de girar.
         func onBody(_ x: Double, _ y: Double) -> CGPoint {
-            let (dx, dy) = ((x - 262) / squash, (y - 396) * squash)
+            let (dx, dy) = (x - 262, y - 396)
             let angle = roll * .pi / 180
             return CGPoint(
                 x: 262 + dx * cos(angle) - dy * sin(angle),
@@ -353,21 +352,22 @@ struct WalkingAdinhaView: View {
 
         let arm = CGSize(width: 60, height: 90)
         let shoulder = CGPoint(x: 30, y: 20)
-        let swing = cos(2 * .pi * (phase - 0.05)) * stride
-        part("walkArm", size: arm, pivot: shoulder, at: onBody(424, 262), degrees: 30 * swing + roll, tint: 0.82)
-        leg(phase + 0.5, hip: 288, isFar: true)
-        leg(phase, hip: 236, isFar: false)
+        // Cada braço vai para o lado contrário do pé que está embaixo dele.
+        let swing = 26 * cos(2 * .pi * phase) * stride
+        part("walkArm", size: arm, pivot: shoulder, at: onBody(424, 262), degrees: roll - swing, tint: 0.82)
+        leg(phase + 0.5, hip: 266, isFar: true)
+        leg(phase, hip: 258, isFar: false)
         let waist = CGPoint(x: 262, y: 396)
-        part("walkBody", pivot: waist, at: CGPoint(x: 262, y: 396 + drop), degrees: roll, squash: squash)
+        part("walkBody", pivot: waist, at: CGPoint(x: 262, y: 396 + drop), degrees: roll)
         // A folha chega um pouco depois do corpo, como uma antena.
-        let late = 7 * sin(4 * .pi * (phase - 0.13)) * stride
+        let late = 4 * sin(4 * .pi * (phase - 0.13)) * stride
         part(
             "walkCrown", pivot: CGPoint(x: 280, y: 96), at: onBody(280, 96),
-            degrees: roll + late, squash: squash
+            degrees: roll + late
         )
         part(
             "walkArm", size: arm, pivot: shoulder, at: onBody(100, 258),
-            degrees: -34 * swing + roll + 8, tint: 0.925
+            degrees: roll + swing, tint: 0.925
         )
     }
 }

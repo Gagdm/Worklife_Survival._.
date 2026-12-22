@@ -68,10 +68,10 @@ class OfficeScene(Scene):
         """Termina a queda de bundinha, quica e se vira para a frente."""
         if self.time < self.LAND:
             y = ground - (1 - ease_in(progress(self.time, 0.1, self.LAND - 0.1))) * canvas.height
-            adinha.draw(canvas, "fallFrame2", x, y, ADINHA_HEIGHT, 1.08)
+            adinha.draw(canvas, "fallFrame2", x, y, ADINHA_HEIGHT, 1.04)
             return
         bounce = progress(self.time, self.LAND, 0.5)
-        squash = 1 - 0.32 * math.exp(-4 * bounce) * math.cos(bounce * 11)
+        squash = 1 - 0.16 * math.exp(-4 * bounce) * math.cos(bounce * 11)
         adinha.draw_shadow(canvas, x, ground, ADINHA_HEIGHT)
         self._draw_dust(canvas, x, ground, bounce)
         pose = "fallFrame1" if self.time < self.TURN else "despair"

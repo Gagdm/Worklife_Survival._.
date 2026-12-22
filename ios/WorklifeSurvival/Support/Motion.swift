@@ -45,10 +45,14 @@ struct Gait {
             return Motion.easeInOut(min(1, time / 0.4, (duration - time) / 0.5))
         }
         let unit = distance / speeds.reduce(0, +)
+        let strides = speeds.map { max(0.35, $0) }
+        let turns = zip(speeds, strides).reduce(0) { $0 + $1.0 * unit / (cycle * $1.1) }
+        // Ajusta a passada para terminar com os pés juntos, como começou.
+        let fit = turns / max(0.5, (turns * 2).rounded() / 2)
         var moment = Moment(distance: 0, phase: 0.25, stride: 0)
         var moments = [moment]
-        for speed in speeds {
-            moment.stride = max(0.35, speed)
+        for (speed, stride) in zip(speeds, strides) {
+            moment.stride = stride * fit
             moment.distance += speed * unit
             moment.phase += speed * unit / (cycle * moment.stride)
             moments.append(moment)

@@ -54,7 +54,7 @@ LENS_SHIFT = {"happy": -10}
 LENS_RADIUS = 67
 EYELID = (236, 152, 137)
 CREASE = (120, 104, 100)
-CLOSE, HOLD, OPEN = 0.15, 0.07, 0.25  # uma piscada, em segundos
+CLOSE, HOLD, OPEN = 0.08, 0.04, 0.14  # uma piscada, em segundos
 
 
 def eyelid(time: float, hold: float = HOLD) -> float:
@@ -67,7 +67,7 @@ def eyelid(time: float, hold: float = HOLD) -> float:
 def blink(time: float) -> float:
     """Piscadas em intervalos desiguais; uma delas é dupla, como a de gente."""
     moment = time % 11
-    return max(eyelid(moment - start) if moment >= start else 0 for start in (2.4, 6.3, 6.85))
+    return max(eyelid(moment - start) if moment >= start else 0 for start in (2.4, 6.3, 6.64))
 
 
 def draw_eyelids(
@@ -211,8 +211,8 @@ def draw_reaction(
 
 # ------------------------------------------------------------------ caminhada
 
-STANCE = 0.4  # parte do ciclo em que o pé fica apoiado
-STRIDE = 78  # alcance do pé, para a frente e para trás, em unidades da moldura
+STANCE = 0.5  # parte do ciclo em que o pé fica apoiado
+STRIDE = 114  # alcance do pé, para a frente e para trás, em unidades da moldura
 CYCLE = STRIDE / STANCE / BODY_HEIGHT  # distância por ciclo, para uma adinha de altura 1
 
 
@@ -265,11 +265,11 @@ def draw_walking(
 ) -> None:
     """Caminhada para a direita. Cada unidade de `phase` é um ciclo de dois passos."""
     unit = height / BODY_HEIGHT
-    # Passinho saltitante: 1 com o peso sobre um pé, -1 no ar, entre um pé e outro.
-    beat = math.cos(4 * math.pi * (phase - STANCE / 2 - 0.02))
-    drop = 4 * beat * stride - 3 * min(1, stride * 2)
-    squash = 1 - 0.03 * beat * stride
-    roll = 3.4 * math.sin(2 * math.pi * phase) * stride + 2.6 * stride
+    # O corpo sobe quando um pé passa pelo outro e desce quando os dois estão no
+    # chão. Tudo se repete a cada passo, igual para os dois lados: senão, ela manca.
+    beat = math.cos(4 * math.pi * (phase - STANCE / 2))
+    drop = -(1 + 3.5 * beat) * stride
+    roll = (2.4 + 0.9 * math.sin(4 * math.pi * (phase - STANCE / 2))) * stride
     left, top = x - 262 * unit, ground - 424 * unit
 
     def at(px: float, py: float) -> tuple[float, float]:
@@ -295,14 +295,13 @@ def draw_walking(
         """Peça em imagem, girada em torno do pivô (em unidades da moldura)."""
         whole, box = load_image(f"adinha/{name}"), _trimmed(name)[1]
         frame = PART_SIZE.get(name, FRAME)
-        soft = squash if frame is FRAME else 1
         # Pixels da tela para cada pixel do arquivo, nos dois sentidos.
-        wide = frame[0] / whole.get_width() * unit * canvas.scale / soft
-        tall = frame[1] / whole.get_height() * unit * canvas.scale * soft
+        wide = frame[0] / whole.get_width() * unit * canvas.scale
+        tall = frame[1] / whole.get_height() * unit * canvas.scale
         image = _part(name, round(box.w * wide), round(box.h * tall), tint)
         offset = pygame.Vector2(
-            box.centerx * wide - pivot[0] * unit * canvas.scale / soft,
-            box.centery * tall - pivot[1] * unit * canvas.scale * soft,
+            box.centerx * wide - pivot[0] * unit * canvas.scale,
+            box.centery * tall - pivot[1] * unit * canvas.scale,
         ).rotate(angle)
         rotated = pygame.transform.rotozoom(image, -angle, 1)
         px, py = at(*spot)
@@ -310,16 +309,17 @@ def draw_walking(
         canvas.surface.blit(rotated, rotated.get_rect(center=center))
 
     def on_body(px: float, py: float) -> tuple[float, float]:
-        """Leva um ponto do corpo para onde ele está depois de girar e achatar."""
-        point = pygame.Vector2((px - 262) / squash, (py - 396) * squash).rotate(roll)
+        """Leva um ponto do corpo para onde ele está depois de girar."""
+        point = pygame.Vector2(px - 262, py - 396).rotate(roll)
         return 262 + point.x, 396 + drop + point.y
 
-    swing = math.cos(2 * math.pi * (phase - 0.05)) * stride
-    part("walkArm", (30, 20), on_body(424, 262), 30 * swing + roll, 210)
-    leg(phase + 0.5, 288, FAR_SIDE)
-    leg(phase, 236, theme.RED)
+    # Cada braço vai para o lado contrário do pé que está embaixo dele.
+    swing = 26 * math.cos(2 * math.pi * phase) * stride
+    part("walkArm", (30, 20), on_body(424, 262), roll - swing, 210)
+    leg(phase + 0.5, 266, FAR_SIDE)
+    leg(phase, 258, theme.RED)
     part("walkBody", (262, 396), (262, 396 + drop), roll)
     # A folha chega um pouco depois do corpo, como uma antena.
-    late = 7 * math.sin(4 * math.pi * (phase - 0.13)) * stride
+    late = 4 * math.sin(4 * math.pi * (phase - 0.13)) * stride
     part("walkCrown", (280, 96), on_body(280, 96), roll + late)
-    part("walkArm", (30, 20), on_body(100, 258), -34 * swing + roll + 8, 236)
+    part("walkArm", (30, 20), on_body(100, 258), roll + swing, 236)

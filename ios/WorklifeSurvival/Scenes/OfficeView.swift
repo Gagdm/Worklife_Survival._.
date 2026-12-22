@@ -65,7 +65,7 @@ struct OfficeView: View {
             AdinhaView(
                 pose: .fallFrame2,
                 feet: CGPoint(x: feet.x, y: feet.y - (1 - fall) * stage.size.height),
-                height: stage.adinhaHeight, squash: 1.08
+                height: stage.adinhaHeight, squash: 1.04
             )
         } else {
             let bounce = Motion.progress(time, from: Self.land, lasting: 0.5)
@@ -74,7 +74,7 @@ struct OfficeView: View {
             AdinhaView(
                 pose: time < Self.turn ? .fallFrame1 : .despair,
                 feet: feet, height: stage.adinhaHeight,
-                squash: 1 - 0.32 * exp(-4 * bounce) * cos(bounce * 11)
+                squash: 1 - 0.16 * exp(-4 * bounce) * cos(bounce * 11)
             )
         }
     }
