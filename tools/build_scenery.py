@@ -1,9 +1,13 @@
-"""Desenha a cidade da tela inicial e grava em shared/content/scenery.json.
+"""Desenha a cidade da tela inicial e a entrada do prédio, da tela final.
+
+A cidade vai para shared/content/scenery.json. A entrada é o mesmo prédio visto
+da calçada e vira a imagem shared/images/backgrounds/doorway.webp.
 
 A cidade é feita só de formas simples (retângulo, polígono, elipse), as mesmas
 do desenho da primeira versão. Como cada jogo desenha as formas direto na tela,
 nada perde definição no zoom nem em telas Retina.
 
+    pip install pillow
     python tools/build_scenery.py
 
 Cada camada tem uma profundidade: 0 fica parada como o céu, 1 acompanha o
@@ -19,7 +23,11 @@ import json
 import random
 from pathlib import Path
 
-OUTPUT = Path(__file__).resolve().parent.parent / "shared/content/scenery.json"
+from PIL import Image, ImageDraw
+
+SHARED = Path(__file__).resolve().parent.parent / "shared"
+OUTPUT = SHARED / "content/scenery.json"
+DOORWAY = SHARED / "images/backgrounds/doorway.webp"
 CENTER = 756
 LEFT, RIGHT, FLOOR = -620, 2130, 1420  # sobra para telas largas, altas e para a paralaxe
 
@@ -318,24 +326,114 @@ def room() -> list[Shape]:
     ]
 
 
+def tree(x: float, top: float, size: float, floor: float = FLOOR) -> list[Shape]:
+    dark, light = "#4E7A1E", "#6B9C2A"
+    return [
+        rect("#5B2C0C", x - 7, top, 14, floor - top),
+        oval(dark, x, top + 6, 92 * size, 78 * size),
+        oval(dark, x - 58 * size, top + 44, 60 * size, 52 * size),
+        oval(dark, x + 58 * size, top + 44, 60 * size, 52 * size),
+        oval(light, x - 14 * size, top - 14, 66 * size, 52 * size),
+        oval(light, x - 60 * size, top + 32, 38 * size, 30 * size),
+        oval("#86B838", x - 26 * size, top - 30, 30 * size, 20 * size),
+        rect(dark, x - 100 * size, top + 60, 200 * size, floor - top),
+    ]
+
+
 def garden(chance) -> list[Shape]:
     """Copas de árvore na frente de tudo, nos cantos, para dar profundidade."""
     shapes = []
     for x in (-560, -380, -190, -20, 128, 1384, 1532, 1700, 1890, 2060):
         size = chance.uniform(0.9, 1.15)
         top = 880 - 60 * min(1, abs(x - CENTER) / 900) + chance.uniform(-14, 14)
-        dark, light = "#4E7A1E", "#6B9C2A"
-        shapes.append(rect("#5B2C0C", x - 7, top, 14, FLOOR - top))
-        shapes += [
-            oval(dark, x, top + 6, 92 * size, 78 * size),
-            oval(dark, x - 58 * size, top + 44, 60 * size, 52 * size),
-            oval(dark, x + 58 * size, top + 44, 60 * size, 52 * size),
-            oval(light, x - 14 * size, top - 14, 66 * size, 52 * size),
-            oval(light, x - 60 * size, top + 32, 38 * size, 30 * size),
-            oval("#86B838", x - 26 * size, top - 30, 30 * size, 20 * size),
-        ]
-        shapes.append(rect(dark, x - 100 * size, top + 60, 200 * size, FLOOR - top))
+        shapes += tree(x, top, size)
     return shapes
+
+
+# --------------------------------------------------------------------------- entrada
+
+STREET = 1262  # altura da calçada, nas medidas da fachada
+ZOOM = 1.25
+
+
+def entrance() -> list[Shape]:
+    """Térreo do prédio: a porta sob uma marquise igual ao letreiro."""
+    top = 1016
+    shapes = [
+        rect(WALL, 432, 954, 648, STREET - 954),
+        rect(WALL_DARK, 482, top - 6, 548, STREET - top + 6),
+    ]
+    for x in (494, 836):
+        shapes += [
+            rect(GLASS, x, top, 182, STREET - top),
+            poly(GLASS_LIGHT, x + 96, top, x + 136, top, x + 66, STREET, x + 26, STREET),
+        ]
+    # Porta aberta, com a luz de dentro.
+    shapes += [
+        rect(CREAM_DARK, 692, top, 128, STREET - top),
+        rect(CREAM, 700, top + 8, 112, STREET - top - 8),
+        # Marquise.
+        rect(WALL_DARK, 462, 958, 588, 50),
+        rect(CREAM_DARK, 474, 966, 564, 34),
+        rect(CREAM, 474, 972, 564, 28),
+        rect(WALL_LIGHT, 450, 1002, 612, 14),
+        rect(WALL_DARK, 462, 1016, 588, 7),
+    ]
+    shapes += [oval("#FFD98A", 468 + index * 26.2, 962, 4.5, 4.5) for index in range(23)]
+    for x in (458, 1054):
+        # Vasos dos dois lados da porta.
+        shapes += [
+            oval("#8DB52C", x - 11, STREET - 62, 10, 30),
+            oval("#7AA120", x + 12, STREET - 58, 10, 26),
+            oval("#9CC935", x, STREET - 72, 10, 34),
+            poly(CREAM, x - 21, STREET - 38, x + 21, STREET - 38, x + 15, STREET, x - 15, STREET),
+        ]
+    # Rodapé das alas e árvores nas pontas.
+    shapes += [rect(WALL_DARK, x, STREET - 16, 141, 16) for x in (273, 1098)]
+    return shapes + tree(168, 1130, 0.85, STREET) + tree(1344, 1130, 0.85, STREET)
+
+
+def pavement() -> list[Shape]:
+    left, width = CENTER - 700, 1400
+    shapes = [
+        rect("#C2B2A2", left, STREET, width, 124),
+        rect("#D3C5B6", left, STREET, width, 5),
+        rect("#94857A", left, STREET + 124, width, 36),
+        rect("#5F5550", left, STREET + 160, width, 60),
+    ]
+    for x in range(-560, 561, 160):
+        # Juntas da calçada, que se abrem para quem olha.
+        near, far = CENTER + x * 1.16, CENTER + x
+        shapes.append(poly("#AE9D8D", far - 1, STREET + 5, far + 1, STREET + 5,
+                           near + 1.6, STREET + 124, near - 1.6, STREET + 124))  # fmt: skip
+    return shapes
+
+
+def draw_doorway(sky_colors: list[str], shapes: list[Shape]) -> None:
+    """Desenha a vista da calçada no dobro do tamanho e reduz, para suavizar as bordas."""
+    width, height, detail = 1512, 982, 4
+    picture = Image.new("RGB", (width * detail, height * detail))
+    draw = ImageDraw.Draw(picture)
+    for y in range(picture.height):
+        draw.line([0, y, picture.width, y], fill=mix(*sky_colors, y / picture.height))
+    # A calçada começa a três quartos da altura, como na arte original.
+    left, top = CENTER - width / 2 / ZOOM, STREET - 736 / ZOOM
+
+    def place(x: float, y: float) -> tuple[float, float]:
+        return (x - left) * ZOOM * detail, (y - top) * ZOOM * detail
+
+    for kind, color, *values in shapes:
+        if kind == "p":
+            draw.polygon([place(*p) for p in zip(values[::2], values[1::2])], fill=color)
+        elif kind == "r":
+            x, y, w, h = values
+            (x0, y0), (x1, y1) = place(x, y), place(x + w, y + h)
+            draw.rectangle([round(x0), round(y0), round(x1) - 1, round(y1) - 1], fill=color)
+        else:
+            x, y, rx, ry = values
+            draw.ellipse([*place(x - rx, y - ry), *place(x + rx, y + ry)], fill=color)
+    picture = picture.resize((width * 2, height * 2), Image.LANCZOS)
+    picture.save(DOORWAY, lossless=True, quality=100, method=4)
 
 
 def main() -> None:
@@ -362,6 +460,9 @@ def main() -> None:
     text = json.dumps(scenery, ensure_ascii=False, separators=(",", ":"))
     # Uma forma por linha deixa as mudanças legíveis no git.
     OUTPUT.write_text(text.replace('],["', '],\n["') + "\n", encoding="utf-8")
+
+    behind = [shape for layer in scenery["layers"][3:-1] for shape in layer["shapes"]]
+    draw_doorway(scenery["sky"], behind + entrance() + pavement())
 
 
 if __name__ == "__main__":
