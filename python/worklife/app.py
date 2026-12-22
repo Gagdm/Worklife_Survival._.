@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import os
+import threading
+import time
+
 import pygame
 
 from worklife import theme
@@ -33,6 +37,8 @@ class Game:
         self.running = True
         self.clock = 0.0  # tempo contínuo, para nuvens e outros detalhes de fundo
         self.has_seen_opening = False
+        self._size = self._prepared = (0, 0)
+        self._settled = 0.0
 
         self.menu: PauseMenu | None = None
         self.menu_button = ButtonGroup()
@@ -120,6 +126,17 @@ class Game:
         if surface is not self.canvas.surface:
             self.canvas = Canvas(surface)
 
+    def _prepare_backgrounds(self, delta: float) -> None:
+        """Prepara todos os cenários em paralelo, quando a janela para de mudar de tamanho."""
+        size = self.canvas.surface.get_size()
+        self._settled = self._settled + delta if size == self._size else 0.0
+        self._size = size
+        if self._settled < 0.3 or self._prepared == size:
+            return
+        self._prepared = size
+        names = [*(chapter.background for chapter in self.story.chapters), "doorway"]
+        threading.Thread(target=self.canvas.prepare_backgrounds, args=(names,), daemon=True).start()
+
     def _pointer(self, position: tuple[int, int]) -> tuple[float, float]:
         """O mouse vem em pontos; em telas Retina cada ponto tem mais de um pixel."""
         ratio = self.canvas.surface.get_width() / self.window.size[0]
@@ -171,17 +188,33 @@ class Game:
 
     def run(self) -> None:
         clock = pygame.time.Clock()
+        before = time.perf_counter()
         while self.running:
-            # Limita o salto de tempo quando a janela é arrastada ou congelada.
-            delta = min(clock.tick(FRAME_RATE) / 1000, 0.05)
+            clock.tick(FRAME_RATE)
+            now = time.perf_counter()
+            delta = steady(now - before)
+            before = now
             for event in pygame.event.get():
                 self.handle(event)
             self.update(delta)
             self.draw()
+            self._prepare_backgrounds(delta)
             self.window.flip()
 
 
+def steady(elapsed: float) -> float:
+    """Tempo do quadro, arredondado para quadros inteiros da tela.
+
+    O relógio oscila 1 ou 2 ms a cada quadro, o que faria o cenário tremer ao
+    andar. O limite evita um salto quando a janela é arrastada ou congelada.
+    """
+    whole = max(1, round(elapsed * FRAME_RATE)) / FRAME_RATE
+    return min(whole if abs(elapsed - whole) < 0.004 else elapsed, 0.05)
+
+
 def main() -> None:
+    # Troca a imagem junto com a atualização da tela, para não aparecer cortada.
+    os.environ.setdefault("SDL_RENDER_VSYNC", "1")
     pygame.init()
     Game().run()
     pygame.quit()

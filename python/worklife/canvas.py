@@ -27,12 +27,23 @@ _FONTS = {
 @lru_cache(maxsize=24)
 def load_image(name: str) -> pygame.Surface:
     image = pygame.image.load(SHARED / "images" / f"{name}.webp")
-    return image.convert() if name.startswith("backgrounds/") else image.convert_alpha()
+    return image.convert_alpha()
 
 
 @lru_cache(maxsize=48)
 def scaled_image(name: str, width: int, height: int) -> pygame.Surface:
     return pygame.transform.smoothscale(load_image(name), (max(1, width), max(1, height)))
+
+
+@lru_cache(maxsize=10)
+def background_image(name: str, width: int, height: int) -> pygame.Surface:
+    """Cenário já no tamanho da janela.
+
+    Tem um cache só dele: os muitos tamanhos da adinha expulsavam os cenários do
+    outro, e refazer um deles no meio da caminhada travava o jogo.
+    """
+    image = pygame.image.load(SHARED / "images" / "backgrounds" / f"{name}.webp").convert()
+    return pygame.transform.smoothscale(image, (width, height))
 
 
 @lru_cache(maxsize=128)
@@ -65,7 +76,7 @@ def _sign(text: str, pixels: int, color: tuple, ink: tuple) -> tuple[pygame.Surf
 @lru_cache(maxsize=6)
 def _dimmed(name: str, width: int, height: int, color: tuple, percent: int) -> pygame.Surface:
     """Imagem opaca já escurecida, para não misturar a tela inteira a cada quadro."""
-    image = scaled_image(name, width, height).copy()
+    image = background_image(name, width, height).copy()
     veil = _veil(image.get_size(), color)
     veil.set_alpha(round(percent * 2.55))
     image.blit(veil, (0, 0))
@@ -266,6 +277,16 @@ class Canvas:
         picture = scaled_image(name, self.px(rect.width), self.px(rect.height))
         self._blit(picture, self.px(rect.x), self.px(rect.y), alpha)
 
+    def _background_size(self) -> tuple[float, float, tuple[int, int]]:
+        zoom = max(self.width / WORLD_SIZE[0], self.height / WORLD_SIZE[1])
+        width, height = WORLD_SIZE[0] * zoom, WORLD_SIZE[1] * zoom
+        return width, height, (self.px(width) + 1, self.px(height) + 1)
+
+    def prepare_backgrounds(self, names: Sequence[str]) -> None:
+        """Deixa os cenários prontos antes de a adinha chegar a eles."""
+        for name in names:
+            background_image(name, *self._background_size()[2])
+
     def background(
         self, name: str, offset_x: float = 0, dim: tuple | None = None, amount: float = 0
     ) -> None:
@@ -273,14 +294,12 @@ class Canvas:
 
         `dim` e `amount` (0 a 1) escurecem a sala com uma cor.
         """
-        zoom = max(self.width / WORLD_SIZE[0], self.height / WORLD_SIZE[1])
-        width, height = WORLD_SIZE[0] * zoom, WORLD_SIZE[1] * zoom
-        size = self.px(width) + 1, self.px(height) + 1
+        width, height, size = self._background_size()
         percent = round(amount * 100)
         if dim and percent:
-            picture = _dimmed(f"backgrounds/{name}", *size, dim, percent)
+            picture = _dimmed(name, *size, dim, percent)
         else:
-            picture = scaled_image(f"backgrounds/{name}", *size)
+            picture = background_image(name, *size)
         crop_x = self.px((width - self.width) / 2)
         crop_y = self.px((height - self.height) * 0.85)
         area = pygame.Rect(crop_x, crop_y, self.surface.get_width() + 1, self.surface.get_height())

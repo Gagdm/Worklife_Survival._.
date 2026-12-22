@@ -6,6 +6,7 @@ struct GameView: View {
 
     @Environment(GameModel.self) private var game
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         GeometryReader { proxy in
@@ -31,6 +32,12 @@ struct GameView: View {
             .environment(\.interfaceScale, stage.interface)
             .coordinateSpace(.named(Self.space))
             .ignoresSafeArea()
+            .task(id: stage.size) {
+                await SharedAssets.prepareBackdrops(
+                    game.story.chapters.map(\.background) + ["doorway"],
+                    size: Backdrop.size(on: stage.size, scale: displayScale), scale: displayScale
+                )
+            }
         }
         .background(.white)
         .preferredColorScheme(.light)

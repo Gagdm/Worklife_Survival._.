@@ -10,7 +10,7 @@ struct WalkView: View {
     let stage: Stage
 
     /// Telas largas têm mais chão, então a caminhada dura um pouco mais.
-    private var walk: Double { min(6, max(4.4, stage.size.width / stage.adinhaHeight * 0.94)) }
+    private var walk: Double { min(6.4, max(4.8, stage.size.width / stage.adinhaHeight * 1.02)) }
     private var duration: Double { Self.start + walk + 0.3 }
 
     var body: some View {
@@ -27,11 +27,12 @@ struct WalkView: View {
             let step = gait.at(time)
             let feet = CGPoint(x: stage.adinhaX + (isLeaving ? step.distance : 0), y: stage.ground)
             ZStack {
-                Backdrop(name: chapters[index].background, stage: stage)
-                    .offset(x: isLeaving ? 0 : -step.distance)
+                Backdrop(name: chapters[index].background, stage: stage, shift: isLeaving ? 0 : -step.distance)
                 if !isLeaving, index + 1 < chapters.count {
-                    Backdrop(name: chapters[index + 1].background, stage: stage)
-                        .offset(x: stage.size.width - step.distance)
+                    Backdrop(
+                        name: chapters[index + 1].background, stage: stage,
+                        shift: stage.size.width - step.distance
+                    )
                 }
                 AdinhaShadow(feet: feet, height: stage.adinhaHeight)
                 if time >= Self.start, time < Self.start + walk {
@@ -53,8 +54,8 @@ struct WalkView: View {
 
     /// Vira de lado e de frente com uma mola curta, em vez de um corte seco.
     private func turningSquash(at time: Double) -> Double {
-        if time < Self.start { return 1 - 0.07 * Motion.progress(time, from: 0, lasting: Self.start) }
+        if time < Self.start { return 1 - 0.03 * Motion.progress(time, from: 0, lasting: Self.start) }
         let settle = Motion.progress(time, from: Self.start + walk, lasting: 0.3)
-        return 1 - 0.07 * cos(settle * 7) * (1 - settle)
+        return 1 - 0.03 * cos(settle * 7) * (1 - settle)
     }
 }

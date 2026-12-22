@@ -29,7 +29,7 @@ class WalkScene(Scene):
     @property
     def _walk_time(self) -> float:
         """Janelas largas têm mais chão, então a caminhada dura um pouco mais."""
-        return min(6, max(4.4, 4.8 * self.game.canvas.width / 1280))
+        return min(6.4, max(4.8, 5.2 * self.game.canvas.width / 1280))
 
     @property
     def duration(self) -> float:
@@ -65,9 +65,9 @@ class WalkScene(Scene):
         else:
             # Vira de lado e de frente com uma mola curta, em vez de um corte seco.
             settle = progress(self.time, self.START + self._walk_time, 0.3)
-            squash = 1 - 0.07 * math.cos(settle * 7) * (1 - settle)
+            squash = 1 - 0.03 * math.cos(settle * 7) * (1 - settle)
             if self.time < self.START:
-                squash = 1 - 0.07 * progress(self.time, 0, self.START)
+                squash = 1 - 0.03 * progress(self.time, 0, self.START)
             adinha.draw(canvas, "normal", x, ground, ADINHA_HEIGHT, squash)
         if self.leaving:
             canvas.fill(theme.WHITE, progress(self.time, self.duration - 0.7, 0.6))

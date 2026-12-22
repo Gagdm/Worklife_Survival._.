@@ -27,6 +27,34 @@ enum SharedAssets {
         }
     }
 
+    /// Cenário reduzido uma única vez para o tamanho exato da tela.
+    static func backdrop(_ name: String, size: CGSize, scale: CGFloat) -> UIImage {
+        let key = "\(name)@\(size.width)x\(size.height)x\(scale)" as NSString
+        if let cached = cache.object(forKey: key) { return cached }
+        guard let original = UIImage(contentsOfFile: url("images/backgrounds/\(name).webp").path()) else {
+            assertionFailure("Cenário ausente: \(name)")
+            return UIImage()
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = true
+        format.preferredRange = .standard
+        let ready = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            context.cgContext.interpolationQuality = .high
+            original.draw(in: CGRect(origin: .zero, size: size))
+        }
+        cache.setObject(ready, forKey: key)
+        return ready
+    }
+
+    /// Prepara os cenários fora da thread principal, para a caminhada não travar
+    /// quando a próxima sala aparece.
+    static func prepareBackdrops(_ names: [String], size: CGSize, scale: CGFloat) async {
+        await Task.detached(priority: .utility) {
+            for name in names { _ = backdrop(name, size: size, scale: scale) }
+        }.value
+    }
+
     /// Imagem no tamanho mais próximo de como ela aparece na tela, em pontos.
     ///
     /// Reduzir um desenho grande de uma vez só deixa as bordas serrilhadas.

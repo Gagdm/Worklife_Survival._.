@@ -25,22 +25,39 @@ struct Stage: Equatable {
 }
 
 /// Cenário preenchendo a tela sem distorcer, com o chão sempre visível.
+///
+/// A imagem já vem no tamanho exato e anda de pixel em pixel. Entre dois pixels,
+/// ela seria redesenhada borrada a cada quadro e pareceria tremer.
 struct Backdrop: View {
+    @Environment(\.displayScale) private var displayScale
     let name: String
     let stage: Stage
+    /// Deslocamento para o lado, na caminhada entre as salas.
+    var shift: CGFloat = 0
 
     var body: some View {
-        let zoom = max(stage.size.width / Stage.world.width, stage.size.height / Stage.world.height)
-        let height = Stage.world.height * zoom
-        SharedAssets.image("backgrounds/\(name)", height: height)
-            .resizable()
-            .frame(width: Stage.world.width * zoom, height: height)
-            .position(
-                x: stage.size.width / 2,
-                y: height / 2 - (height - stage.size.height) * 0.85
+        let size = Self.size(on: stage.size, scale: displayScale)
+        Image(uiImage: SharedAssets.backdrop(name, size: size, scale: displayScale))
+            .offset(
+                x: aligned((stage.size.width - size.width) / 2),
+                y: aligned((stage.size.height - size.height) * 0.85)
             )
-            .frame(width: stage.size.width, height: stage.size.height)
+            .frame(width: stage.size.width, height: stage.size.height, alignment: .topLeading)
             .clipped()
+            .offset(x: aligned(shift))
             .accessibilityHidden(true)
+    }
+
+    /// Tamanho que cobre a tela, em pixels inteiros.
+    static func size(on screen: CGSize, scale: CGFloat) -> CGSize {
+        let zoom = max(screen.width / Stage.world.width, screen.height / Stage.world.height)
+        return CGSize(
+            width: (Stage.world.width * zoom * scale).rounded(.up) / scale,
+            height: (Stage.world.height * zoom * scale).rounded(.up) / scale
+        )
+    }
+
+    private func aligned(_ value: CGFloat) -> CGFloat {
+        (value * displayScale).rounded() / displayScale
     }
 }
