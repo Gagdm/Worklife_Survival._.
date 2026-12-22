@@ -21,17 +21,26 @@ class Game:
     def __init__(self, size: tuple[int, int] = BASE_SIZE) -> None:
         self.story = load_story()
         self.flow = GameFlow(len(self.story.chapters))
-        self.window_size = size
         self.fullscreen = False
-        self._open_window()
+        # Sem allow_high_dpi, o macOS desenha metade dos pixels e amplia a
+        # imagem, o que deixa tudo serrilhado em telas Retina.
+        self.window = pygame.Window(self.story.title, size, resizable=True, allow_high_dpi=True)
+        self.canvas = Canvas(self.window.get_surface())
         self.audio = Audio()
         self.running = True
+        self.clock = 0.0  # tempo contínuo, para nuvens e outros detalhes de fundo
         self.has_seen_opening = False
 
         self.menu: PauseMenu | None = None
         self.menu_button = ButtonGroup()
         self.menu_button.buttons = [
-            Button(pygame.FRect(0, 0, 1, 1), self.toggle_pause, style="round", icon="pause")
+            Button(
+                pygame.FRect(24, 24, theme.BUTTON_HEIGHT, theme.BUTTON_HEIGHT),
+                self.toggle_pause,
+                style="square",
+                color=theme.AMBER,
+                icon="pause",
+            )
         ]
         self.scene: Scene
         self._previous: pygame.Surface | None = None
@@ -79,28 +88,31 @@ class Game:
 
     # ------------------------------------------------------------------ janela
 
-    def _open_window(self) -> None:
-        if self.fullscreen:
-            surface = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
-        else:
-            surface = pygame.display.set_mode(self.window_size, pygame.RESIZABLE)
-        self._previous = None
-        self.canvas = Canvas(surface)
-
     def _handle_window(self, event: pygame.Event) -> bool:
         if event.type == pygame.QUIT:
             self.running = False
-        elif event.type == pygame.VIDEORESIZE:
-            if not self.fullscreen:
-                self.window_size = event.size
-            self._previous = None
-            self.canvas = Canvas(pygame.display.get_surface())
         elif event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
             self.fullscreen = not self.fullscreen
-            self._open_window()
+            if self.fullscreen:
+                self.window.set_fullscreen(True)
+            else:
+                self.window.set_windowed()
         else:
             return False
         return True
+
+    def _refresh_canvas(self) -> None:
+        """Acompanha a janela, que pode mudar de tamanho a qualquer momento."""
+        surface = self.window.get_surface()
+        if surface.get_size() != self.canvas.surface.get_size():
+            self._previous = None
+        if surface is not self.canvas.surface:
+            self.canvas = Canvas(surface)
+
+    def _pointer(self, position: tuple[int, int]) -> tuple[float, float]:
+        """O mouse vem em pontos; em telas Retina cada ponto tem mais de um pixel."""
+        ratio = self.canvas.surface.get_width() / self.window.size[0]
+        return self.canvas.to_logical((position[0] * ratio, position[1] * ratio))
 
     # ------------------------------------------------------------------ quadro
 
@@ -108,9 +120,7 @@ class Game:
         if self._handle_window(event):
             return
         if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
-            event = pygame.Event(
-                event.type, {**event.dict, "pos": self.canvas.to_logical(event.pos)}
-            )
+            event = pygame.Event(event.type, {**event.dict, "pos": self._pointer(event.pos)})
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             if self.menu or self.flow.can_pause:
                 self.toggle_pause()
@@ -127,9 +137,11 @@ class Game:
         if self.menu:
             return
         self._fade += delta
+        self.clock += delta
         self.scene.update(delta)
 
     def draw(self) -> None:
+        self._refresh_canvas()
         self.scene.draw(self.canvas)
         if self._previous:
             t = ease_in_out(progress(self._fade, 0, self.scene.fade_in))
@@ -139,8 +151,6 @@ class Game:
             else:
                 self._previous = None
         if self.flow.can_pause:
-            button = self.menu_button.buttons[0]
-            button.rect = pygame.FRect(24, 24, theme.MIN_TARGET, theme.MIN_TARGET)
             self.menu_button.draw(self.canvas)
         if self.menu:
             self.menu.draw(self.canvas)
@@ -154,11 +164,10 @@ class Game:
                 self.handle(event)
             self.update(delta)
             self.draw()
-            pygame.display.flip()
+            self.window.flip()
 
 
 def main() -> None:
     pygame.init()
-    pygame.display.set_caption("Worklife Survival")
     Game().run()
     pygame.quit()

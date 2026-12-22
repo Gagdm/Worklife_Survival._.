@@ -6,8 +6,9 @@ real da janela, então o jogo se adapta a qualquer resolução sem esticar a art
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
-from functools import cache, lru_cache
+from functools import lru_cache
 
 import pygame
 
@@ -16,27 +17,74 @@ from worklife.paths import RESOURCES, SHARED
 
 BASE_SIZE = (1280, 800)
 WORLD_SIZE = (1512, 982)  # tamanho dos cenários originais
-_FONTS = {"medium": "Medium", "bold": "Bold", "black": "Black"}
+_FONTS = {
+    "medium": RESOURCES / "fonts" / "Nunito-Medium.ttf",
+    "bold": RESOURCES / "fonts" / "Nunito-Bold.ttf",
+    "display": SHARED / "fonts" / "TitanOne-Regular.ttf",
+}
 
 
-@cache
+@lru_cache(maxsize=24)
 def load_image(name: str) -> pygame.Surface:
-    return pygame.image.load(SHARED / "images" / f"{name}.png").convert_alpha()
+    image = pygame.image.load(SHARED / "images" / f"{name}.webp")
+    return image.convert() if name.startswith("backgrounds/") else image.convert_alpha()
 
 
-@lru_cache(maxsize=128)
+@lru_cache(maxsize=48)
 def scaled_image(name: str, width: int, height: int) -> pygame.Surface:
     return pygame.transform.smoothscale(load_image(name), (max(1, width), max(1, height)))
 
 
 @lru_cache(maxsize=128)
 def font(weight: str, pixels: int) -> pygame.font.Font:
-    return pygame.font.Font(RESOURCES / "fonts" / f"Nunito-{_FONTS[weight]}.ttf", pixels)
+    return pygame.font.Font(_FONTS[weight], pixels)
 
 
 @lru_cache(maxsize=512)
 def _text(text: str, weight: str, pixels: int, color: tuple) -> pygame.Surface:
     return font(weight, pixels).render(text, True, color)
+
+
+@lru_cache(maxsize=48)
+def _sign(text: str, pixels: int, color: tuple, ink: tuple) -> tuple[pygame.Surface, int]:
+    line, lip = max(2, round(pixels * 0.055)), max(2, round(pixels * 0.085))
+    dark = _text(text, "display", pixels, ink)
+    pad = line + 1
+    size = dark.get_width() + pad * 2, dark.get_height() + pad * 2 + lip
+    image = pygame.Surface(size, pygame.SRCALPHA)
+    ring = [
+        (math.cos(a) * line, math.sin(a) * line) for a in (i * math.tau / 24 for i in range(24))
+    ]
+    for drop in {0, lip // 2, lip}:
+        for dx, dy in ring:
+            image.blit(dark, (round(pad + dx), round(pad + dy + drop)))
+    image.blit(_text(text, "display", pixels, color), (pad, pad))
+    return image, pad
+
+
+@lru_cache(maxsize=6)
+def _dimmed(name: str, width: int, height: int, color: tuple, percent: int) -> pygame.Surface:
+    """Imagem opaca já escurecida, para não misturar a tela inteira a cada quadro."""
+    image = scaled_image(name, width, height).copy()
+    veil = _veil(image.get_size(), color)
+    veil.set_alpha(round(percent * 2.55))
+    image.blit(veil, (0, 0))
+    return image
+
+
+@lru_cache(maxsize=4)
+def _veil(size: tuple[int, int], color: tuple) -> pygame.Surface:
+    veil = pygame.Surface(size)
+    veil.fill(color)
+    return veil
+
+
+@lru_cache(maxsize=256)
+def _disc(radius: int, color: tuple) -> pygame.Surface:
+    big = pygame.Surface((radius * 6, radius * 6), pygame.SRCALPHA)
+    big.fill((*color[:3], 0))
+    pygame.draw.circle(big, color, (radius * 3, radius * 3), radius * 3)
+    return pygame.transform.smoothscale(big, (radius * 2, radius * 2))
 
 
 @lru_cache(maxsize=256)
@@ -61,12 +109,15 @@ def _ellipse(width: int, height: int, color: tuple) -> pygame.Surface:
     return pygame.transform.smoothscale(big, (width, height))
 
 
-@lru_cache(maxsize=32)
-def _shadow(width: int, height: int, radius: int, blur: int, alpha: int) -> pygame.Surface:
-    surface = pygame.Surface((width + blur * 4, height + blur * 4), pygame.SRCALPHA)
-    rect = pygame.Rect(blur * 2, blur * 2, width, height)
-    pygame.draw.rect(surface, (0, 0, 0, alpha), rect, border_radius=radius)
-    return pygame.transform.gaussian_blur(surface, blur)
+@lru_cache(maxsize=96)
+def _polygon(points: tuple, color: tuple, detail: int) -> pygame.Surface:
+    """Polígono suave. Os pontos vêm em pixels, a partir do canto (0, 0)."""
+    width = math.ceil(max(x for x, _ in points)) + 1
+    height = math.ceil(max(y for _, y in points)) + 1
+    big = pygame.Surface((width * detail, height * detail), pygame.SRCALPHA)
+    big.fill((*color[:3], 0))
+    pygame.draw.polygon(big, color, [(x * detail, y * detail) for x, y in points])
+    return pygame.transform.smoothscale(big, (width, height))
 
 
 @lru_cache(maxsize=512)
@@ -108,8 +159,7 @@ class Canvas:
         if alpha >= 1:
             self.surface.fill(color)
         elif alpha > 0:
-            veil = pygame.Surface(self.surface.get_size())
-            veil.fill(color)
+            veil = _veil(self.surface.get_size(), color)
             veil.set_alpha(round(alpha * 255))
             self.surface.blit(veil, (0, 0))
 
@@ -117,16 +167,39 @@ class Canvas:
         width, height = self.px(rect.width), self.px(rect.height)
         if width <= 0 or height <= 0:
             return
-        image = _rounded(width, height, min(self.px(radius), width // 2, height // 2), color)
+        corner = min(self.px(radius), width // 2, height // 2)
+        if alpha >= 1 and corner > 0:
+            self._rounded_solid(self.px(rect.x), self.px(rect.y), width, height, corner, color)
+            return
+        image = _rounded(width, height, corner, color)
         self._blit(image, self.px(rect.x), self.px(rect.y), alpha)
 
-    def shadow(self, rect: pygame.FRect, radius: float, blur: float = 14, alpha: int = 60) -> None:
-        soft = max(1, self.px(blur))
-        size = self.px(rect.width), self.px(rect.height)
-        image = _shadow(*size, self.px(radius), soft, alpha)
-        self.surface.blit(image, (self.px(rect.x) - soft * 2, self.px(rect.y + 6) - soft * 2))
+    def _rounded_solid(
+        self, x: int, y: int, width: int, height: int, corner: int, color: tuple
+    ) -> None:
+        """Quatro cantos em cache e o miolo preenchido: barato em qualquer tamanho."""
+        disc, right, bottom = _disc(corner, color), width - corner, height - corner
+        for dx, cut_x in ((0, 0), (right, corner)):
+            for dy, cut_y in ((0, 0), (bottom, corner)):
+                self.surface.blit(disc, (x + dx, y + dy), (cut_x, cut_y, corner, corner))
+        self.surface.fill(color, (x + corner, y, width - corner * 2, height))
+        self.surface.fill(color, (x, y + corner, corner, height - corner * 2))
+        self.surface.fill(color, (x + right, y + corner, corner, height - corner * 2))
+
+    def snap(self, value: float) -> float:
+        """Encosta uma posição no pixel mais próximo, para reaproveitar o cache."""
+        return self.px(value) / self.scale
+
+    def rect(self, rect: pygame.FRect, color: tuple) -> None:
+        """Retângulo reto, alinhado aos pixels."""
+        x, y = self.px(rect.x), self.px(rect.y)
+        self.surface.fill(color, (x, y, self.px(rect.right) - x, self.px(rect.bottom) - y))
 
     def circle(self, x: float, y: float, radius: float, color: tuple, alpha: float = 1) -> None:
+        if alpha >= 1 and radius * self.scale > 160:
+            center = x * self.scale, y * self.scale
+            pygame.draw.aacircle(self.surface, color, center, radius * self.scale)
+            return
         box = pygame.FRect(x - radius, y - radius, radius * 2, radius * 2)
         self.rounded(box, radius, color, alpha)
 
@@ -137,17 +210,17 @@ class Canvas:
             self.px(rect.y),
         )
 
-    def polygon(self, points: Sequence[tuple[float, float]], color: tuple) -> None:
-        """Polígono com bordas suaves, para ícones e a ponta dos balões."""
-        left, top = min(p[0] for p in points), min(p[1] for p in points)
-        width, height = max(p[0] for p in points) - left, max(p[1] for p in points) - top
-        size = max(1, self.px(width)), max(1, self.px(height))
-        big = pygame.Surface((size[0] * 4, size[1] * 4), pygame.SRCALPHA)
-        big.fill((*color[:3], 0))
-        k = 4 * self.scale
-        pygame.draw.polygon(big, color, [((x - left) * k, (y - top) * k) for x, y in points])
-        small = pygame.transform.smoothscale(big, size)
-        self.surface.blit(small, (self.px(left), self.px(top)))
+    def polygon(
+        self, points: Sequence[tuple[float, float]], color: tuple, alpha: float = 1
+    ) -> None:
+        """Polígono com bordas suaves. Formas que só mudam de lugar ficam em cache."""
+        left = math.floor(min(p[0] for p in points) * self.scale)
+        top = math.floor(min(p[1] for p in points) * self.scale)
+        shape = tuple(
+            (round(x * self.scale - left, 2), round(y * self.scale - top, 2)) for x, y in points
+        )
+        detail = 3 if max(max(p) for p in shape) < 900 else 2
+        self._blit(_polygon(shape, color, detail), left, top, alpha)
 
     # ------------------------------------------------------------------ imagens
 
@@ -163,11 +236,21 @@ class Canvas:
         picture = scaled_image(name, self.px(rect.width), self.px(rect.height))
         self._blit(picture, self.px(rect.x), self.px(rect.y), alpha)
 
-    def background(self, name: str, offset_x: float = 0) -> None:
-        """Cenário preenchendo a tela, sem distorcer, com o chão sempre visível."""
+    def background(
+        self, name: str, offset_x: float = 0, dim: tuple | None = None, amount: float = 0
+    ) -> None:
+        """Cenário preenchendo a tela, sem distorcer, com o chão sempre visível.
+
+        `dim` e `amount` (0 a 1) escurecem a sala com uma cor.
+        """
         zoom = max(self.width / WORLD_SIZE[0], self.height / WORLD_SIZE[1])
         width, height = WORLD_SIZE[0] * zoom, WORLD_SIZE[1] * zoom
-        picture = scaled_image(f"backgrounds/{name}", self.px(width) + 1, self.px(height) + 1)
+        size = self.px(width) + 1, self.px(height) + 1
+        percent = round(amount * 100)
+        if dim and percent:
+            picture = _dimmed(f"backgrounds/{name}", *size, dim, percent)
+        else:
+            picture = scaled_image(f"backgrounds/{name}", *size)
         crop_x = self.px((width - self.width) / 2)
         crop_y = self.px((height - self.height) * 0.85)
         area = pygame.Rect(crop_x, crop_y, self.surface.get_width() + 1, self.surface.get_height())
@@ -194,6 +277,17 @@ class Canvas:
         shift = {"left": 0, "center": image.get_width() / 2, "right": image.get_width()}[align]
         self._blit(image, round(x * self.scale - shift), self.px(y), alpha)
 
+    def baseline(self, size: float, weight: str) -> float:
+        """Distância do topo do texto até a linha onde as letras se apoiam."""
+        return font(weight, self.px(size)).get_ascent() / self.scale
+
+    def sign_text(
+        self, text: str, x: float, y: float, size: float, color: tuple, ink: tuple, alpha: float = 1
+    ) -> None:
+        """Letreiro: letra com contorno grosso e volume embaixo, centralizado em x."""
+        image, pad = _sign(text, self.px(size), color, ink)
+        self._blit(image, round(x * self.scale - image.get_width() / 2), self.px(y) - pad, alpha)
+
     def wrap(self, text: str, width: float, size: float, weight: str = "medium") -> list[str]:
         return _wrap(text, width * self.scale, weight, self.px(size))
 
@@ -210,12 +304,20 @@ class Canvas:
         alpha: float = 1,
         leading: float = 1.32,
         draw: bool = True,
+        reveal: int | None = None,
     ) -> float:
-        """Escreve com quebra de linha e devolve a altura ocupada."""
+        """Escreve com quebra de linha e devolve a altura ocupada.
+
+        `reveal` limita quantas letras aparecem, sem mudar as quebras de linha.
+        """
         lines = self.wrap(text, width, size, weight)
         if draw and alpha > 0:
             anchor = {"left": x, "center": x + width / 2, "right": x + width}[align]
             for index, line in enumerate(lines):
+                if reveal is not None:
+                    line, reveal = line[: max(0, reveal)], reveal - len(line)
+                    if not line:
+                        break
                 self.text(
                     line, anchor, y + index * size * leading, size, color, weight, align, alpha
                 )

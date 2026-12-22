@@ -1,28 +1,34 @@
 """Cores, tipografia e medidas da interface.
 
+Títulos e botões usam a Titan One nas duas versões: letras gordinhas e de ponta
+redonda, como a adinha. Os textos longos ficam em uma fonte mais neutra.
+
 A versão iOS usa a SF Pro Rounded, fonte do sistema. A licença da SF não
 permite distribuí-la com um jogo que roda fora das plataformas da Apple, por
 isso aqui usamos a Nunito, que tem as mesmas terminações arredondadas e licença
 aberta. Os tamanhos seguem a escala de texto da HIG.
 """
 
-INK = (29, 29, 31)
-SECONDARY = (88, 88, 94)
+INK = (29, 33, 31)  # o preto dos óculos e do cabinho da adinha
+SECONDARY = (84, 72, 62)
 WHITE = (255, 255, 255)
 RED = (218, 52, 23)
-SEPARATOR = (225, 225, 230)
-SUCCESS = (36, 118, 52)
+PAPER = (255, 246, 226)  # o creme do brilho da maçã
+LEAF = (150, 222, 12)
+GREEN = (62, 130, 32)  # avançar
+AMBER = (255, 185, 78)  # pausar e recomeçar
+TITLE_INK = (62, 27, 4)
 
 LARGE_TITLE = 38
-TITLE = 28
-HEADLINE = 20
-BODY = 19
+TITLE = 30
+HEADLINE = 23
+BODY = 20
 CAPTION = 15
 
 MARGIN = 28
-RADIUS_CARD = 28
-RADIUS_CONTROL = 18
-MIN_TARGET = 48
+OUTLINE = 3.5  # espessura do traço, a mesma em balões, botões e placas
+LIP = 8  # altura da borda de baixo dos botões
+BUTTON_HEIGHT = 64
 
 
 def rgb(value: str) -> tuple[int, int, int]:
