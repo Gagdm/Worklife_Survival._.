@@ -146,12 +146,13 @@ class OfficeScene(Scene):
 
     def _draw_question(self, canvas: Canvas) -> None:
         """Pergunta curta no balão e respostas lado a lado, no chão da sala."""
-        options = self.chapter.options
+        order = self.game.flow.order
+        options = [self.chapter.options[index] for index in order]
         if not self.controls.buttons:
             self.controls.buttons = [
                 Button(
                     pygame.FRect(0, 0, 1, 1),
-                    lambda index=index: self._choose(index),
+                    lambda option=order[index]: self._choose(option),
                     option.text,
                     "option",
                     theme.PAPER,

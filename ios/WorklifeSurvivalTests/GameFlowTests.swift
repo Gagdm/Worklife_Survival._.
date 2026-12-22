@@ -118,11 +118,32 @@ struct SceneryTests {
     }
 
 
+    @Test func optionsChangePlaces() {
+        // Em cada partida, metade dos meses aparece com a ordem do roteiro invertida.
+        var orders: Set<[Bool]> = []
+        for _ in 0..<60 {
+            var flow = GameFlow(chapterCount: 4)
+            var swapped: [Bool] = []
+            while flow.step != .leave {
+                if flow.step == .question {
+                    #expect(flow.order.sorted() == [0, 1])
+                    swapped.append(flow.order == [1, 0])
+                    flow.choose(0)
+                } else {
+                    flow.advance()
+                }
+            }
+            #expect(swapped.filter(\.self).count == 2)
+            orders.insert(swapped)
+        }
+        #expect(orders.count > 1)
+    }
+
     @Test func cityHasLayersFromFarToNear() {
         let depths = Scenery.shared.city.map(\.depth)
         #expect(depths.count > 5)
         #expect(depths == depths.sorted())
-        #expect(Scenery.shared.garden.name == "garden")
+        #expect(Scenery.shared.garden.depth > depths.last!)
     }
 
     @Test func displayFontIsBundled() {

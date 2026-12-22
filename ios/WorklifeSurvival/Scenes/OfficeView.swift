@@ -162,10 +162,10 @@ struct OfficeView: View {
                 .background { BalloonBackground(tip: point(116, 172)) }
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: 22 * scale) {
-                ForEach(Array(game.chapter.options.enumerated()), id: \.offset) { index, option in
+                ForEach(Array(game.flow.order.enumerated()), id: \.element) { index, option in
                     let start = 0.12 + Double(index) * 0.1
                     let enter = reduceMotion ? 1 : Motion.spring(Motion.progress(time, from: start, lasting: 0.55))
-                    OptionButton(letter: ["A", "B"][index], text: option.text) { game.choose(index) }
+                    OptionButton(letter: ["A", "B"][index], text: game.chapter.options[option].text) { game.choose(option) }
                         .accessibilityIdentifier("option-\(index)")
                         .offset(y: (1 - enter) * 60 * scale)
                 }

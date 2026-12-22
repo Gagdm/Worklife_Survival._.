@@ -13,12 +13,23 @@ struct GameFlow: Equatable {
     private(set) var step = Step.studio
     private(set) var chapter = 0
     private(set) var choices: [Int] = []
+    /// Meses em que a ordem das alternativas do roteiro aparece invertida.
+    private var swapped: [Bool]
 
     /// Resposta do capítulo atual.
     var choice: Int? { choices.indices.contains(chapter) ? choices[chapter] : nil }
 
     init(chapterCount: Int) {
         self.chapterCount = chapterCount
+        swapped = Self.shuffle(chapterCount)
+    }
+
+    /// Ordem das alternativas na tela: qual delas é a A e qual é a B.
+    var order: [Int] { swapped[chapter] ? [1, 0] : [0, 1] }
+
+    /// Sorteia as posições da partida: metade dos meses fica invertida.
+    private static func shuffle(_ count: Int) -> [Bool] {
+        (0..<count).map { $0.isMultiple(of: 2) }.shuffled()
     }
 
     var canPause: Bool {
@@ -59,5 +70,6 @@ struct GameFlow: Equatable {
         step = .title
         chapter = 0
         choices = []
+        swapped = Self.shuffle(chapterCount)
     }
 }

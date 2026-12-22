@@ -7,6 +7,7 @@ GameFlow.swift, e os dois devem continuar iguais.
 
 from __future__ import annotations
 
+import random
 from enum import Enum, auto
 
 
@@ -43,11 +44,22 @@ class GameFlow:
         self.step = Step.STUDIO
         self.chapter = 0
         self.choices: list[int] = []
+        self._shuffle()
 
     @property
     def choice(self) -> int | None:
         """Resposta do capítulo atual."""
         return self.choices[self.chapter] if len(self.choices) > self.chapter else None
+
+    @property
+    def order(self) -> tuple[int, int]:
+        """Ordem das alternativas na tela: qual delas é a A e qual é a B."""
+        return (1, 0) if self._swapped[self.chapter] else (0, 1)
+
+    def _shuffle(self) -> None:
+        """Sorteia as posições da partida: em metade dos meses, a ordem do roteiro se inverte."""
+        self._swapped = [index % 2 == 0 for index in range(self.chapter_count)]
+        random.shuffle(self._swapped)
 
     @property
     def can_pause(self) -> bool:
@@ -76,3 +88,4 @@ class GameFlow:
         self.step = Step.TITLE
         self.chapter = 0
         self.choices = []
+        self._shuffle()

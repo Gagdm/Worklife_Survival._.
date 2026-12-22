@@ -71,3 +71,20 @@ def test_remembers_every_choice():
         play_until(flow, Step.QUESTION)
         flow.choose(option)
     assert flow.choices == [1, 0, 0, 1]
+
+
+def test_options_change_places():
+    """Em cada partida, metade dos meses aparece com a ordem do roteiro invertida."""
+    seen = set()
+    for _ in range(60):
+        flow, orders = GameFlow(4), []
+        while flow.step is not Step.LEAVE:
+            if flow.step is Step.QUESTION:
+                assert sorted(flow.order) == [0, 1]
+                orders.append(flow.order)
+                flow.choose(0)
+            else:
+                flow.advance()
+        assert orders.count((1, 0)) == 2
+        seen.add(tuple(orders))
+    assert len(seen) > 1
