@@ -19,3 +19,51 @@ enum Motion {
         t <= 0 || t >= 1 ? t : 1 - exp(-6.5 * t) * cos(9 * t)
     }
 }
+
+/// Percurso a pé: arranca, mantém o ritmo e freia, com passos na medida.
+///
+/// A cada instante guarda a distância percorrida, a fase do passo (um ciclo tem
+/// dois passos) e o tamanho da passada. Como a fase nasce da distância, o pé
+/// que está no chão nunca escorrega.
+struct Gait {
+    struct Moment {
+        var distance: Double
+        var phase: Double
+        var stride: Double
+    }
+
+    private static let steps = 240
+    private let start: Double
+    private let duration: Double
+    private let moments: [Moment]
+
+    init(distance: Double, duration: Double, cycle: Double, start: Double = 0) {
+        self.start = start
+        self.duration = duration
+        let speeds = (0..<Self.steps).map { index in
+            let time = (Double(index) + 0.5) / Double(Self.steps) * duration
+            return Motion.easeInOut(min(1, time / 0.4, (duration - time) / 0.5))
+        }
+        let unit = distance / speeds.reduce(0, +)
+        var moment = Moment(distance: 0, phase: 0.25, stride: 0)
+        var moments = [moment]
+        for speed in speeds {
+            moment.stride = max(0.35, speed)
+            moment.distance += speed * unit
+            moment.phase += speed * unit / (cycle * moment.stride)
+            moments.append(moment)
+        }
+        self.moments = moments
+    }
+
+    func at(_ time: Double) -> Moment {
+        let position = Motion.progress(time, from: start, lasting: duration) * Double(Self.steps)
+        let index = min(Self.steps - 1, Int(position))
+        let (a, b, t) = (moments[index], moments[index + 1], position - Double(index))
+        return Moment(
+            distance: Motion.lerp(a.distance, b.distance, t),
+            phase: Motion.lerp(a.phase, b.phase, t),
+            stride: Motion.lerp(a.stride, b.stride, t)
+        )
+    }
+}
