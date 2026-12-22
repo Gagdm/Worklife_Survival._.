@@ -87,7 +87,7 @@ struct SettingsView: View {
                 game.audio.play(.tap)
                 showsCredits = false
             }
-            .offset(y: 70 * scale)
+            .offset(y: 78 * scale)
         }
     }
 
