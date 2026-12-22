@@ -31,6 +31,14 @@ def spring(t: float) -> float:
     return 1 - math.exp(-6.5 * t) * math.cos(9 * t)
 
 
+def bounce(t: float) -> float:
+    """Cai, quica uma vez e para. Nunca passa do chão."""
+    if t < 0.62:
+        return (t / 0.62) ** 2
+    u = (t - 0.62) / 0.38
+    return 1 - 0.24 * u * (1 - u)
+
+
 class Gait:
     """Percurso a pé: arranca, mantém o ritmo e freia, com passos na medida.
 

@@ -14,6 +14,13 @@ enum Motion {
 
     static func easeInOut(_ t: Double) -> Double { t * t * (3 - 2 * t) }
 
+    /// Cai, quica uma vez e para. Nunca passa do chão.
+    static func bounce(_ t: Double) -> Double {
+        if t < 0.62 { return pow(t / 0.62, 2) }
+        let u = (t - 0.62) / 0.38
+        return 1 - 0.24 * u * (1 - u)
+    }
+
     /// Passa um pouco do ponto antes de parar, como uma mola.
     static func spring(_ t: Double) -> Double {
         t <= 0 || t >= 1 ? t : 1 - exp(-6.5 * t) * cos(9 * t)

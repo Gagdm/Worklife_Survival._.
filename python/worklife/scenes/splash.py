@@ -8,28 +8,66 @@ cheguem logo ao jogo.
 from __future__ import annotations
 
 import math
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import pygame
 
 from worklife import theme
-from worklife.canvas import Canvas
-from worklife.motion import ease_in, ease_in_out, ease_out, lerp, progress, spring
+from worklife.canvas import CLEAR, Canvas
+from worklife.motion import bounce, ease_in, ease_in_out, ease_out, lerp, progress, spring
+from worklife.paths import SHARED
 from worklife.scenes.base import Scene
 
 FRAME_RATE = 30
 
 
-def draw_frame(canvas: Canvas, folder: str, index: int, x: float, y: float, size: float) -> None:
-    """Desenha um quadro centralizado em (x, y)."""
-    rect = pygame.FRect(x - size / 2, y - size / 2, size, size)
-    canvas.image(f"animations/{folder}/{index:03}", rect)
+class FrameStrip:
+    """Quadros de uma animação, prontos um pouco antes da hora.
+
+    Abrir e reduzir cada imagem leva quase o tempo de um quadro. Isso acontece em
+    paralelo, e os quadros que já passaram saem da memória.
+    """
+
+    AHEAD = 12
+
+    def __init__(self, folder: str, last: int, size: float) -> None:
+        self.folder, self.last, self.size = folder, last, size
+        self._frames: dict[int, Future] = {}
+        self._pixels = 0
+        self._worker = ThreadPoolExecutor(max_workers=2)
+
+    def _load(self, index: int, pixels: int) -> tuple[pygame.Surface, pygame.Rect]:
+        path = SHARED / "images" / "animations" / self.folder / f"{index:03}.webp"
+        image = pygame.image.load(path).convert(CLEAR)
+        image = pygame.transform.smoothscale(image, (pixels, pixels))
+        # Só a parte desenhada: copiar o vazio em volta também custa.
+        box = image.get_bounding_rect()
+        return image.subsurface(box), box
+
+    def draw(self, canvas: Canvas, index: int, x: float, y: float, size: float) -> None:
+        """Desenha um quadro centralizado em (x, y)."""
+        index, pixels = min(self.last, max(0, index)), canvas.px(self.size)
+        if pixels != self._pixels:
+            self._pixels, self._frames = pixels, {}
+        for old in [key for key in self._frames if key < index]:
+            self._frames.pop(old).cancel()
+        for key in range(index, min(self.last, index + self.AHEAD) + 1):
+            if key not in self._frames:
+                self._frames[key] = self._worker.submit(self._load, key, pixels)
+        image, box = self._frames[index].result()
+        ratio = size / self.size
+        if ratio != 1:
+            smaller = max(1, round(box.w * ratio)), max(1, round(box.h * ratio))
+            image = pygame.transform.smoothscale(image, smaller)
+        left, top = (x - size / 2) * canvas.scale, (y - size / 2) * canvas.scale
+        canvas.surface.blit(image, (round(left + box.x * ratio), round(top + box.y * ratio)))
 
 
 class StudioScene(Scene):
     """LGBTarde: um fim de tarde com as cores do arco-íris.
 
     A maçã cai no horizonte e se parte. Com o impacto, o arco-íris abre como um
-    sol se pondo, e as letras saltam do mar ao redor da maçã, que vira o "a".
+    sol se pondo, e as letras caem do céu ao redor da maçã, que vira o "a".
     """
 
     fade_in = 0
@@ -48,6 +86,10 @@ class StudioScene(Scene):
         (110, 184, 48), (46, 158, 224), (128, 78, 190),
     )  # fmt: skip
     LETTER = 158
+
+    def __init__(self, game) -> None:
+        super().__init__(game)
+        self.apple = FrameStrip("apple", self.LAST_FRAME, 400)
 
     def update(self, delta: float) -> None:
         super().update(delta)
@@ -71,6 +113,8 @@ class StudioScene(Scene):
     def _draw_rainbow(self, canvas: Canvas, x: float, horizon: float) -> None:
         scale = canvas.scale
         center = x * scale, horizon * scale
+        # O mar cobre a metade de baixo dos círculos, então ela nem é desenhada.
+        canvas.surface.set_clip((0, 0, canvas.surface.get_width(), canvas.px(horizon)))
         for index, color in enumerate(self.BANDS):
             opening = spring(progress(self.time, self.BURST + index * 0.07, 0.9))
             if opening <= 0:
@@ -82,6 +126,7 @@ class StudioScene(Scene):
         sun = spring(progress(self.time, self.BURST + 0.45, 0.8))
         if sun > 0:
             pygame.draw.aacircle(canvas.surface, theme.PAPER, center, 152 * sun * scale)
+        canvas.surface.set_clip(None)
 
         # O mar sobe junto com o céu, para a maçã ter onde cair.
         rise = (1 - ease_out(progress(self.time, 0, 0.4))) * canvas.height * 0.4
@@ -117,45 +162,35 @@ class StudioScene(Scene):
         ]
         x = middle - sum(widths) / 2
         top = horizon - canvas.baseline(size, "display")
+        # O contorno também fica acima da linha do mar: nada do nome entra na água.
+        top -= size * 0.145
         for index, (letter, width) in enumerate(zip(letters, widths)):
             if letter is None:
-                apple_x = x + width / 2 - 2
+                apple_x, wave = x + slot / 2 - 2, index
             else:
-                distance = abs(index - 4)
-                begin = self.MERGE + 0.12 + distance * 0.075
-                jump = spring(progress(self.time, begin, 0.75))
-                if jump > 0:
-                    # Só aparece a parte acima da linha do mar.
-                    hop = 5 * math.sin(self.time * 2.4 - index * 0.8) * min(1, jump)
-                    canvas.surface.set_clip(
-                        (0, 0, canvas.surface.get_width(), canvas.px(horizon) + 1)
-                    )
+                begin = self.MERGE + 0.12 + abs(index - len(studio["before"])) * 0.075
+                fall = progress(self.time, begin, 0.6)
+                if fall > 0:
+                    height = (1 - bounce(fall)) * horizon + self._hover(index) * fall
                     canvas.sign_text(
-                        letter,
-                        x + width / 2,
-                        top + (1 - jump) * size * 1.15 + 4 + hop,
-                        size,
-                        theme.WHITE,
-                        theme.INK,
+                        letter, x + width / 2, top - height, size, theme.WHITE, theme.INK
                     )
-                    canvas.surface.set_clip(None)
             x += width
 
         merge = ease_in_out(progress(self.time, self.MERGE, 0.55))
         fall = ease_in(progress(self.time, 0, self.DROP))
         box = lerp(400, 160, merge)
-        # O desenho ocupa 84% do quadro; a base da maçã encosta na água.
-        # Depois que o nome se forma, ela boia no mesmo ritmo das letras vizinhas.
-        float_in = progress(self.time, self.MERGE + 0.4, 0.6)
-        hop = 5 * math.sin(self.time * 2.4 - 4 * 0.8) * float_in
-        y = lerp(-260, horizon - box * 0.42 + lerp(12, 3, merge), fall) + hop
+        # A maçã termina a 43,6% do centro do quadro, e encosta na linha do mar.
+        # Depois que o nome se forma, ela flutua no mesmo ritmo das letras vizinhas.
+        hover = self._hover(wave) * progress(self.time, self.MERGE + 0.4, 0.6)
+        y = lerp(-260, horizon - box * 0.436 - hover, fall)
         x = lerp(middle, apple_x, merge)
         frame = int(max(0, self.time - self.DROP) * FRAME_RATE * 1.25)
-        # Como as letras, só aparece a parte acima da linha do mar.
-        water = canvas.px(horizon + (1 - merge) * 60) + 1
-        canvas.surface.set_clip((0, 0, canvas.surface.get_width(), water))
-        draw_frame(canvas, "apple", min(self.LAST_FRAME, frame), x, y, box)
-        canvas.surface.set_clip(None)
+        self.apple.draw(canvas, frame, x, y, box)
+
+    def _hover(self, index: int) -> float:
+        """Altura acima da água, em uma onda que passa pelas letras. Nunca é negativa."""
+        return 3.5 * (1 + math.sin(self.time * 2.4 - index * 0.8))
 
     def skip(self) -> None:
         self.game.advance()
@@ -169,6 +204,10 @@ class AcademyScene(Scene):
     CAPTION = 3.25  # instante em que os corações voltam a ser maçã
     END = 5.4
 
+    def __init__(self, game) -> None:
+        super().__init__(game)
+        self.heart = FrameStrip("heart", self.LAST_FRAME, 560)
+
     def update(self, delta: float) -> None:
         super().update(delta)
         if self.time >= self.END:
@@ -177,8 +216,7 @@ class AcademyScene(Scene):
     def draw(self, canvas: Canvas) -> None:
         canvas.fill(theme.WHITE)
         middle, center_y = canvas.width / 2, canvas.height * 0.43
-        frame = min(self.LAST_FRAME, int(self.time * FRAME_RATE))
-        draw_frame(canvas, "heart", frame, middle, center_y, 560)
+        self.heart.draw(canvas, int(self.time * FRAME_RATE), middle, center_y, 560)
 
         show = ease_out(progress(self.time, self.CAPTION, 0.6))
         rise = (1 - show) * 14

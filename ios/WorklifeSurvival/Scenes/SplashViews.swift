@@ -6,7 +6,7 @@ import SwiftUI
 /// LGBTarde: um fim de tarde com as cores do arco-íris.
 ///
 /// A maçã cai no horizonte e se parte. Com o impacto, o arco-íris abre como um
-/// sol se pondo, e as letras saltam do mar ao redor da maçã, que vira o "a".
+/// sol se pondo, e as letras caem do céu ao redor da maçã, que vira o "a".
 struct StudioSplashView: View {
     private static let drop = 0.45
     private static let burst = 0.5
@@ -114,6 +114,11 @@ struct StudioSplashView: View {
         }
     }
 
+    /// Altura acima da água, em uma onda que passa pelas letras. Nunca é negativa.
+    private static func hover(_ index: Int, time: Double) -> Double {
+        3.5 * (1 + sin(time * 2.4 - Double(index) * 0.8))
+    }
+
     private func drawName(
         in context: GraphicsContext, before: [Sign], after: [Sign],
         area: CGSize, horizon: CGFloat, time: Double
@@ -122,9 +127,8 @@ struct StudioSplashView: View {
         let signs: [Sign?] = before + [nil] + after
         func width(_ sign: Sign?) -> CGFloat { sign.map { $0.width + 15 } ?? Self.appleSlot }
 
-        // Só aparece a parte acima da linha do mar.
-        var sky = context
-        sky.clip(to: Path(CGRect(x: 0, y: 0, width: area.width, height: horizon)))
+        // O contorno também fica acima da linha do mar: nada do nome entra na água.
+        let rest = horizon - Self.letterSize * 0.145
         var x = middle - signs.reduce(0) { $0 + width($1) } / 2
         var slot = middle
         for (index, sign) in signs.enumerated() {
@@ -134,32 +138,29 @@ struct StudioSplashView: View {
                 continue
             }
             let begin = Self.merge + 0.12 + abs(Double(index - before.count)) * 0.075
-            let jump = Motion.spring(Motion.progress(time, from: begin, lasting: 0.75))
-            guard jump > 0 else { continue }
-            let hop = 5 * sin(time * 2.4 - Double(index) * 0.8) * min(1, jump)
-            let baseline = horizon + (1 - jump) * Self.letterSize * 1.15 + 4 + hop
-            sign.draw(in: sky, x: x + width(sign) / 2, baseline: baseline, color: .white, ink: Theme.ink)
+            let fall = Motion.progress(time, from: begin, lasting: 0.6)
+            guard fall > 0 else { continue }
+            let height = (1 - Motion.bounce(fall)) * horizon + Self.hover(index, time: time) * fall
+            let baseline = rest - height
+            sign.draw(in: context, x: x + width(sign) / 2, baseline: baseline, color: .white, ink: Theme.ink)
         }
 
         let merge = Motion.easeInOut(Motion.progress(time, from: Self.merge, lasting: 0.55))
         let fall = Motion.easeIn(Motion.progress(time, from: 0, lasting: Self.drop))
         let box = Motion.lerp(400, 160, merge)
         let frame = Int(max(0, time - Self.drop) * 30 * 1.25)
-        // Depois que o nome se forma, ela boia no mesmo ritmo das letras vizinhas.
+        // Depois que o nome se forma, ela flutua no mesmo ritmo das letras vizinhas.
         let floating = Motion.progress(time, from: Self.merge + 0.4, lasting: 0.6)
-        let hop = 5 * sin(time * 2.4 - Double(before.count) * 0.8) * floating
-        // O desenho ocupa 84% do quadro; a base da maçã encosta na água.
-        let rest = horizon - box * 0.42 + Motion.lerp(12, 3, merge)
+        let hover = Self.hover(before.count, time: time) * floating
+        // A maçã termina a 43,6% do centro do quadro, e encosta na linha do mar.
+        let float = horizon - box * 0.436 - hover
         let center = CGPoint(
-            x: Motion.lerp(middle, slot, merge), y: Motion.lerp(-260, rest, fall) + hop
+            x: Motion.lerp(middle, slot, merge), y: Motion.lerp(-260, float, fall)
         )
         let picture = frame < Self.lastFrame
             ? apple.image(frame)
             : SharedAssets.image("animations/apple/057", height: box * stage.unit)
-        // Como as letras, só aparece a parte acima da linha do mar.
-        var air = context
-        air.clip(to: Path(CGRect(x: 0, y: -400, width: area.width, height: 400 + horizon + (1 - merge) * 60)))
-        air.draw(
+        context.draw(
             picture, in: CGRect(x: center.x - box / 2, y: center.y - box / 2, width: box, height: box)
         )
     }
