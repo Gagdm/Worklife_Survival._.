@@ -284,13 +284,15 @@ def scoreboard(
             still_apple(canvas, center, middle, size, result)
 
 
-def calendar(canvas: Canvas, x: float, y: float, month: str, topic: str, accent: tuple) -> None:
+def calendar(
+    canvas: Canvas, center: float, y: float, month: str, topic: str, accent: tuple
+) -> None:
     """Folhinha de parede com o mês e o assunto do capítulo."""
     small, large = 16, 25
     width = max(
         canvas.text_size(month, small, "bold")[0], canvas.text_size(topic, large, "display")[0]
     )
-    rect = pygame.FRect(x, y, width + 48, 84)
+    rect = pygame.FRect(canvas.snap(center - width / 2 - 24), y, width + 48, 84)
     plate(canvas, rect, 14, theme.PAPER, 5)
     line = theme.OUTLINE
     strip = pygame.FRect(rect.x + line, rect.y + line, rect.w - line * 2, 27)

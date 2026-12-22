@@ -105,13 +105,16 @@ struct OfficeView: View {
     private func calendar(time: Double) -> some View {
         let drop = step == .briefing && !reduceMotion
             ? Motion.spring(Motion.progress(time, from: 0.05, lasting: 0.6)) : 1
-        // Fica ao lado do botão de pausa e do placar.
+        // No meio da tela, como título da sala. Em telas estreitas, encosta no placar.
         let controls = Theme.buttonHeight + ScoreView.width(game.story.chapters.count) + 2 * Stage.controlGap
-        return CalendarPlaque(month: game.chapter.month, topic: game.chapter.topic, accent: accent)
-            .padding(.leading, stage.controlInset.width + controls * scale)
-            .padding(.top, stage.controlInset.height - 10 * scale)
-            .offset(y: (drop - 1) * 140 * scale)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        return HStack(spacing: 0) {
+            Spacer(minLength: stage.controlInset.width + controls * scale)
+            CalendarPlaque(month: game.chapter.month, topic: game.chapter.topic, accent: accent)
+            Spacer(minLength: 0)
+        }
+        .padding(.top, stage.controlInset.height - 10 * scale)
+        .offset(y: (drop - 1) * 140 * scale)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     @ViewBuilder
