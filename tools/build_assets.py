@@ -5,14 +5,12 @@ Só precisa ser executado quando a arte original mudar:
     pip install pillow numpy
     python tools/build_assets.py
 
-O áudio também é gerado aqui (requer ffmpeg para o MP3), o que mantém o
-repositório livre de músicas com direitos autorais de terceiros.
+Os efeitos sonoros também são gerados aqui, e a música em `build_music.py`. Assim o
+repositório fica livre de sons com direitos autorais de terceiros.
 """
 
 from __future__ import annotations
 
-import subprocess
-import tempfile
 import wave
 from pathlib import Path
 
@@ -431,44 +429,6 @@ def _save_wav(path: Path, samples: np.ndarray) -> None:
 def build_audio() -> None:
     folder = SHARED / "audio"
     folder.mkdir(parents=True, exist_ok=True)
-
-    beat = 60 / 104
-    chords = [(48, 64, 67, 71), (45, 60, 64, 67), (41, 60, 65, 69), (43, 62, 65, 71)]
-    melodies = [
-        [76, None, 79, 76, None, 74, 72, None, 72, None, 76, 72, None, 71, 69, None,
-         69, None, 72, 77, None, 76, 74, None, 74, 76, 74, 71, None, 67, 71, None],
-        [84, None, 83, 79, None, 76, 79, None, 81, None, 79, 76, None, 72, 76, None,
-         77, None, 81, 84, None, 81, 77, None, 79, None, 77, 74, 71, None, 74, None],
-    ]  # fmt: skip
-    total = int(len(melodies) * 2 * 16 * beat * SAMPLE_RATE)
-    song = np.zeros(total)
-
-    def add(start_beat: float, sound: np.ndarray) -> None:
-        # O fim da música "vaza" para o começo: o loop não tem emenda audível.
-        index = (int(start_beat * beat * SAMPLE_RATE) + np.arange(sound.size)) % total
-        song[index] += sound
-
-    for section in range(len(melodies) * 2):
-        base = section * 16
-        for bar, (bass, *triad) in enumerate(chords):
-            for hit, note in ((0, bass), (1.5, bass + 7), (2, bass + 12), (3, bass + 7)):
-                add(base + bar * 4 + hit, _pluck(_note(note), 0.9, 0.17, 4))
-            for hit in (1, 3):
-                for note in triad:
-                    add(base + bar * 4 + hit, _pluck(_note(note), 0.4, 0.045, 9))
-        for step, note in enumerate(melodies[section // 2]):
-            if note is not None:
-                add(base + step / 2, _pluck(_note(note), 0.8, 0.14, 5.5))
-    song *= 0.7 / np.abs(song).max()
-
-    with tempfile.TemporaryDirectory() as temp:
-        raw = Path(temp) / "theme.wav"
-        _save_wav(raw, song)
-        subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-b:a", "96k",
-             "-map_metadata", "-1", str(folder / "theme.mp3")],
-            check=True,
-        )  # fmt: skip
 
     def sequence(notes: list[int], gap: float, volume: float, decay: float) -> np.ndarray:
         out = np.zeros(int((gap * len(notes) + 0.5) * SAMPLE_RATE))
