@@ -3,24 +3,23 @@ import SwiftUI
 /// Fachada do prédio: a caminhada na janela, a tela inicial e a queda.
 ///
 /// Tudo acontece no mesmo cenário, com uma câmera que se move. Por isso a tela
-/// "abre" da janela para o título sem nenhum corte.
+/// "abre" da janela para o título sem nenhum corte. Título, adinha e botão ficam
+/// no eixo do prédio, e a cidade atrás dele se move em camadas.
 struct FacadeView: View {
-    private static let window = CGRect(x: 494.5, y: 520.5, width: 144, height: 160)
-    private static let windows = [520.5, 756.5].flatMap { y in
-        [494.5, 684.5, 874.5].map { CGRect(x: $0, y: y, width: 144, height: 160) }
-    }
-    private static let wall = CGRect(x: 414, y: 446, width: 606, height: 536)
-    private static let ledge = CGPoint(x: 580, y: 430)
-    private static let start = CGRect(x: 690, y: 278, width: 318, height: 121)
-    private static let adinhaHeight = 142.0
-    private static let titleColor = Color(red: 62 / 255, green: 27 / 255, blue: 4 / 255)
+    private static let axis = 756.0
+    private static let window = CGRect(x: 684.5, y: 520.5, width: 144, height: 160)
+    private static let floor = window.maxY + 46
+    private static let ledge = CGPoint(x: axis, y: 433) // o palco do letreiro
+    private static let start = CGRect(x: axis - 158, y: 468, width: 316, height: 112)
+    private static let adinhaHeight = 154.0
+    private static let walkFrom = window.minX - 92
 
     // Abertura, em segundos.
-    private static let walk = (start: 0.3, end: 2.7)
-    private static let open = (start: 3.7, end: 5.3)
-    private static let jump = (start: 4.35, end: 5.2)
-    private static let titleAt = 5.1
-    private static let readyAt = 5.7
+    private static let walk = (start: 0.3, end: 3.0)
+    private static let open = (start: 3.9, end: 5.6)
+    private static let jump = (start: 4.55, end: 5.4)
+    private static let titleAt = 5.35
+    private static let readyAt = 6.0
 
     // Queda.
     private static let slip = 0.95
@@ -28,25 +27,39 @@ struct FacadeView: View {
     private static let irisStart = 2.5
     private static let fallDone = 3.15
 
+    private static let gait = Gait(
+        distance: window.midX - walkFrom, duration: walk.end - walk.start,
+        cycle: Footstep.cycle * adinhaHeight, start: walk.start
+    )
+
     @Environment(GameModel.self) private var game
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var clock = SceneClock()
+    @State private var tilt = Tilt()
+    @State private var opened = Date.now
     let stage: Stage
 
     private var isFalling: Bool { game.flow.step == .fall }
 
     var body: some View {
+        let sign = Sign(game.story.title, size: 118 * home.zoom)
         SceneTimeline(clock: clock) { time in
             let camera = camera(at: time)
+            let sway = sway(at: time)
+            // As nuvens seguem um relógio próprio, que não recomeça na queda.
+            let clouds = reduceMotion ? 0 : Date.now.timeIntervalSince(opened)
             ZStack {
-                building(camera)
+                Canvas { context, _ in
+                    context.drawCity(camera: camera, home: home, time: clouds, sway: sway)
+                }
+                if !isFalling, time < Self.open.end { windowScene(camera, time: time) }
+                Canvas { context, _ in context.drawGarden(camera: camera, home: home, sway: sway) }
                 if isFalling {
-                    title(camera, time: Self.readyAt, isDown: true)
+                    title(camera, sign: sign, time: Self.readyAt)
                         .opacity(1 - Motion.progress(time, from: Self.slip, lasting: 0.35))
                     fall(camera, time: time)
                 } else {
-                    if time < Self.open.end { windowScene(camera, time: time) }
-                    title(camera, time: time, isDown: false)
+                    title(camera, sign: sign, time: time)
                     adinha(camera, time: time)
                 }
             }
@@ -58,7 +71,9 @@ struct FacadeView: View {
         .onTapGesture { if !isFalling { clock.jump(to: Self.readyAt) } }
         .onAppear {
             if game.hasSeenOpening || reduceMotion { clock.jump(to: Self.readyAt) }
+            if !reduceMotion { tilt.start() }
         }
+        .onDisappear { tilt.stop() }
         .onChange(of: isFalling) { _, falling in
             guard falling else { return }
             clock.restart()
@@ -68,130 +83,68 @@ struct FacadeView: View {
 
     // MARK: - Câmera
 
-    private struct Camera {
-        let center: CGPoint
-        let zoom: CGFloat
-        let size: CGSize
-
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(
-                x: (x - center.x) * zoom + size.width / 2,
-                y: (y - center.y) * zoom + size.height / 2
-            )
-        }
-
-        func rect(_ rect: CGRect) -> CGRect {
-            CGRect(
-                origin: point(rect.minX, rect.minY),
-                size: CGSize(width: rect.width * zoom, height: rect.height * zoom)
-            )
-        }
-
-        /// Zoom em velocidade constante para o olho, seguindo em linha reta.
-        func traveling(to end: Camera, _ t: Double) -> Camera {
-            let zoom = zoom * pow(end.zoom / self.zoom, t)
-            let path = (1 / zoom - 1 / self.zoom) / (1 / end.zoom - 1 / self.zoom)
-            return Camera(
-                center: CGPoint(
-                    x: Motion.lerp(center.x, end.center.x, path),
-                    y: Motion.lerp(center.y, end.center.y, path)
-                ),
-                zoom: zoom,
-                size: size
-            )
-        }
-    }
-
-    private func camera(at time: Double) -> Camera {
+    /// Enquadramento da tela inicial.
+    private var home: Camera {
         let zoom = max(stage.size.width / Stage.world.width, stage.size.height / Stage.world.height)
-        let title = Camera(
+        return Camera(
             center: CGPoint(x: Stage.world.width / 2, y: stage.size.height / zoom / 2),
             zoom: zoom, size: stage.size
         )
+    }
+
+    private func camera(at time: Double) -> Camera {
         if isFalling {
             let close = Camera(
                 center: CGPoint(x: Self.ledge.x, y: fallY(at: time) - 62),
-                zoom: zoom * (stage.size.height / stage.size.width < 0.55 ? 2.4 : 3.1),
+                zoom: home.zoom * (stage.size.height / stage.size.width < 0.55 ? 2.4 : 3.1),
                 size: stage.size
             )
             let t = Motion.progress(time, from: Self.slip + 0.1, lasting: Self.fallEnd - Self.slip - 0.1)
-            return title.traveling(to: close, Motion.easeInOut(t))
+            return home.traveling(to: close, Motion.easeInOut(t))
         }
         let window = Camera(
             center: CGPoint(x: Self.window.midX, y: Self.window.midY),
             zoom: stage.size.height * 0.74 / Self.window.height, size: stage.size
         )
-        let t = Motion.progress(time, from: Self.open.start, lasting: Self.open.end - Self.open.start)
-        return window.traveling(to: title, Motion.easeInOut(t))
+        return window.traveling(to: home, opening(at: time))
     }
 
-    // MARK: - Cenário
-
-    private func building(_ camera: Camera) -> some View {
-        let area = camera.rect(CGRect(origin: .zero, size: Stage.world))
-        return ZStack {
-            SharedAssets.image("backgrounds/buildingFacade")
-                .resizable()
-                .frame(width: area.width, height: area.height)
-                .position(x: area.midX, y: area.midY)
-            // Parede e janelas em formas nítidas, para não borrar no zoom.
-            Canvas { context, _ in
-                context.fill(Path(camera.rect(Self.wall)), with: .color(Theme.brick))
-                for window in Self.windows {
-                    context.fill(Path(camera.rect(window)), with: .color(Theme.glass))
-                }
-            }
-        }
-        .accessibilityHidden(true)
+    private func opening(at time: Double) -> Double {
+        Motion.easeInOut(Motion.progress(time, from: Self.open.start, lasting: Self.open.end - Self.open.start))
     }
+
+    /// Vaivém lento da cidade, somado à inclinação do aparelho (paralaxe).
+    private func sway(at time: Double) -> Double {
+        if reduceMotion { return 0 }
+        let drift = 26 * sin(Date.now.timeIntervalSince(opened) * 0.35)
+        return (isFalling ? 1 : opening(at: time)) * (drift + tilt.read() * 60)
+    }
+
+    // MARK: - Janela
 
     /// A adinha passando atrás do vidro, sem aparecer por inteiro.
     private func windowScene(_ camera: Camera, time: Double) -> some View {
         let area = camera.rect(Self.window)
-        let detail = 1 - Motion.easeInOut(Motion.progress(time, from: Self.open.start + 0.7, lasting: 0.6))
-        let walk = Motion.progress(time, from: Self.walk.start, lasting: Self.walk.end - Self.walk.start)
-        // Velocidade constante e uma freada curta no fim.
-        let braking = max(0, (walk - 0.8) / 0.2)
-        let eased = (min(walk, 0.8) + 0.1 * (1 - pow(1 - braking, 2))) / 0.9
-        let feet = camera.point(
-            Motion.lerp(Self.window.minX - 78, Self.window.midX, eased), Self.window.maxY + 42
-        )
+        let step = Self.gait.at(time)
+        let feet = camera.point(Self.walkFrom + step.distance, Self.floor)
         let height = Self.adinhaHeight * camera.zoom
 
         return ZStack {
-            lamp(camera).opacity(detail)
-            if walk < 1 {
-                WalkingAdinhaView(feet: feet, height: height, stride: eased * 2.5 + 0.25)
+            Canvas { context, _ in context.draw(Scenery.shared.room, camera: camera) }
+            if time < Self.walk.end {
+                WalkingAdinhaView(feet: feet, height: height, step: step)
             } else if time < Self.jump.start {
-                let settle = 0.05 * sin(Motion.progress(time, from: Self.walk.end, lasting: 0.45) * .pi)
-                let crouch = 0.12 * Motion.easeInOut(
-                    Motion.progress(time, from: Self.jump.start - 0.3, lasting: 0.3)
-                )
+                let settle = Motion.progress(time, from: Self.walk.end, lasting: 0.45)
+                let bounce = 0.06 * cos(settle * 7) * (1 - settle)
+                let crouch = Motion.easeInOut(Motion.progress(time, from: Self.jump.start - 0.3, lasting: 0.3))
                 AdinhaView(
-                    pose: (3.15...3.5).contains(time) ? .okays : .normal,
-                    feet: feet, height: height, squash: 1 - settle - crouch
+                    pose: (3.4..<3.75).contains(time) ? .okays : .normal,
+                    feet: feet, height: height, squash: 1 - bounce - 0.12 * crouch
                 )
             }
         }
         .mask { Rectangle().frame(width: area.width, height: area.height).position(x: area.midX, y: area.midY) }
         .accessibilityHidden(true)
-    }
-
-    private func lamp(_ camera: Camera) -> some View {
-        Canvas { context, _ in
-            let origin = camera.point(Self.window.minX + 108, Self.window.minY + 34)
-            let zoom = camera.zoom
-            func shape(_ points: [(Double, Double)]) -> Path {
-                Path { path in
-                    path.addLines(points.map { CGPoint(x: origin.x + $0.0 * zoom, y: origin.y + $0.1 * zoom) })
-                    path.closeSubpath()
-                }
-            }
-            context.fill(shape([(-9, 0), (9, 0), (27, 62), (-27, 62)]), with: .color(.white.opacity(0.4)))
-            let dark = GraphicsContext.Shading.color(Theme.brick.opacity(0.55))
-            context.fill(shape([(-0.8, -40), (0.8, -40), (0.8, -9), (-0.8, -9)]), with: dark)
-            context.fill(shape([(-4, -9), (4, -9), (12, 0), (-12, 0)]), with: dark)
-        }
     }
 
     // MARK: - Tela inicial
@@ -201,9 +154,11 @@ struct FacadeView: View {
         let height = Self.adinhaHeight * camera.zoom
         if time >= Self.jump.start, time < Self.jump.end {
             let t = Motion.progress(time, from: Self.jump.start, lasting: Self.jump.end - Self.jump.start)
-            let x = Motion.lerp(Self.window.midX, Self.ledge.x, t)
-            let y = Motion.lerp(Self.window.maxY + 42, Self.ledge.y, t) - 4 * 190 * t * (1 - t)
-            AdinhaView(pose: .happy, feet: camera.point(x, y), height: height, squash: 1.08)
+            let y = Motion.lerp(Self.floor, Self.ledge.y, t) - 4 * 150 * t * (1 - t)
+            AdinhaView(
+                pose: .happy, feet: camera.point(Self.axis, y), height: height,
+                squash: 1.1 - 0.16 * sin(t * .pi)
+            )
         } else if time >= Self.jump.end {
             let feet = camera.point(Self.ledge.x, Self.ledge.y)
             let landing = Motion.progress(time, from: Self.jump.end, lasting: 0.35)
@@ -216,33 +171,55 @@ struct FacadeView: View {
     }
 
     @ViewBuilder
-    private func title(_ camera: Camera, time: Double, isDown: Bool) -> some View {
-        let show = Motion.progress(time, from: Self.titleAt, lasting: 0.5)
+    private func title(_ camera: Camera, sign: Sign, time: Double) -> some View {
+        let show = Motion.progress(time, from: Self.titleAt, lasting: 0.55)
         if show > 0 {
-            let button = camera.rect(Self.start)
-            let size = 104 * camera.zoom
-            Text(game.story.title)
-                .font(.system(size: size, weight: .black, design: .rounded))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .foregroundStyle(Self.titleColor)
-                .opacity(min(1, show * 2))
-                .accessibilityAddTraits(.isHeader)
-                .position(
-                    x: stage.size.width / 2,
-                    y: camera.point(0, 88).y - (1 - Motion.spring(show)) * 40
+            // 97% da altura da letra: distância do topo até a linha de base.
+            let baseline = camera.point(0, 26).y - (1 - Motion.spring(show)) * 90 * home.zoom + sign.size * 0.97
+            Canvas { context, _ in
+                sign.draw(
+                    in: context, x: camera.point(Self.axis, 0).x, baseline: baseline,
+                    color: Theme.paper, ink: Theme.titleInk
                 )
-            Button(game.story.ui.start) {
+            }
+            .compositingGroup()
+            .opacity(min(1, show * 2))
+            .accessibilityElement()
+            .accessibilityLabel(game.story.title)
+            .accessibilityAddTraits(.isHeader)
+            startButton(camera, time: time)
+        }
+    }
+
+    /// O Start é uma placa pendurada no palco, que desce por duas cordas.
+    @ViewBuilder
+    private func startButton(_ camera: Camera, time: Double) -> some View {
+        let drop = Motion.spring(Motion.progress(time, from: Self.titleAt + 0.15, lasting: 0.6))
+        if drop > 0 {
+            let place = camera.rect(Self.start)
+            let rect = place.offsetBy(dx: 0, dy: (drop - 1) * place.height * 0.9)
+            let hook = camera.point(0, 445).y
+            Path { path in
+                for side in [-1.0, 1.0] {
+                    let x = rect.midX + side * rect.width * 0.24
+                    path.move(to: CGPoint(x: x, y: hook))
+                    path.addLine(to: CGPoint(x: x, y: max(hook, rect.minY + 6)))
+                }
+            }
+            .stroke(Theme.ink, lineWidth: 4 * stage.interface)
+            .accessibilityHidden(true)
+            Button {
                 game.audio.play(.tap)
                 game.advance()
+            } label: {
+                Text(game.story.ui.start)
+                    .font(GameFont.display.font(size: rect.height * 0.46))
+                    .foregroundStyle(.white)
+                    .frame(width: rect.width, height: rect.height - Theme.lip * stage.interface)
             }
-            .buttonStyle(StartButtonStyle(isDown: isDown))
-            // O estilo mostra só a arte, então o nome precisa ser informado.
-            .accessibilityLabel(game.story.ui.start)
-            .frame(width: button.width, height: button.height)
-            .scaleEffect(max(0.01, Motion.spring(Motion.progress(time, from: Self.titleAt + 0.15, lasting: 0.45))))
-            .position(x: button.midX, y: button.midY)
-            .disabled(isDown)
+            .buttonStyle(KeyButtonStyle(radius: 24))
+            .position(x: rect.midX, y: rect.midY)
+            .allowsHitTesting(!isFalling)
         }
     }
 
