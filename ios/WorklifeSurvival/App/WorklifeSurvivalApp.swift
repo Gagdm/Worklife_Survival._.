@@ -4,6 +4,11 @@ import SwiftUI
 struct WorklifeSurvivalApp: App {
     @State private var game = GameModel()
 
+    init() {
+        SharedAssets.registerFonts()
+        SharedAssets.warmUp()
+    }
+
     var body: some Scene {
         WindowGroup {
             GameView()

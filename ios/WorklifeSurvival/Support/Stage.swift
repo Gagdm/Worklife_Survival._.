@@ -10,8 +10,15 @@ struct Stage: Equatable {
 
     /// Escala dos desenhos, a partir de uma tela de referência de 1280 × 800.
     var unit: CGFloat { min(size.width / 1280, size.height / 800) }
-    var adinhaHeight: CGFloat { max(120, 230 * unit) }
+    /// Escala dos textos e botões. No iPhone encolhe menos que os desenhos, para
+    /// o texto continuar legível e os botões terem pelo menos 44 pt.
+    var interface: CGFloat { min(1.2, max(0.72, unit * 1.2)) }
+    var adinhaHeight: CGFloat { max(132, 250 * unit) }
     var adinhaX: CGFloat { max(size.width * 0.16, insets.leading + adinhaHeight * 0.62) }
+    /// Respiro do botão de pausa até as bordas.
+    var controlInset: CGSize {
+        CGSize(width: max(24 * interface, insets.leading), height: max(24 * interface, insets.top))
+    }
     var ground: CGFloat { size.height * Self.groundRatio }
 }
 
@@ -23,7 +30,7 @@ struct Backdrop: View {
     var body: some View {
         let zoom = max(stage.size.width / Stage.world.width, stage.size.height / Stage.world.height)
         let height = Stage.world.height * zoom
-        SharedAssets.image("backgrounds/\(name)")
+        SharedAssets.image("backgrounds/\(name)", height: height)
             .resizable()
             .frame(width: Stage.world.width * zoom, height: height)
             .position(

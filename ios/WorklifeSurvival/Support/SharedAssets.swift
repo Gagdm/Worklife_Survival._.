@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import UIKit
 
@@ -10,24 +11,91 @@ enum SharedAssets {
         Bundle.main.bundleURL.appending(path: "shared/\(path)")
     }
 
-    static func image(_ name: String) -> Image {
-        Image(uiImage: uiImage(name))
+    /// A fonte dos títulos fica em `shared/`, então é registrada ao abrir o app.
+    static func registerFonts() {
+        CTFontManagerRegisterFontsForURL(url("fonts/TitanOne-Regular.ttf") as CFURL, .process, nil)
     }
 
-    /// Quadros das animações de abertura. Não ficam guardados, para que as
-    /// centenas de imagens não ocupem a memória ao mesmo tempo.
-    static func frame(_ animation: String, _ index: Int) -> Image {
-        let path = "images/animations/\(animation)/\(String(format: "%03d", index)).png"
-        return Image(uiImage: UIImage(contentsOfFile: url(path).path()) ?? UIImage())
+    /// Prepara a cidade e a adinha durante as aberturas, fora da thread
+    /// principal, para a tela inicial entrar sem espera.
+    static func warmUp() {
+        Task.detached(priority: .userInitiated) {
+            _ = Scenery.shared
+            for name in ["walkBody", "walkCrown", "walkArm", "normal", "happy", "okays"] {
+                _ = uiImage("adinha/\(name)")
+            }
+        }
+    }
+
+    /// Imagem no tamanho mais próximo de como ela aparece na tela, em pontos.
+    ///
+    /// Reduzir um desenho grande de uma vez só deixa as bordas serrilhadas.
+    /// Por isso ele é reduzido antes, com cuidado, pela metade ou por um quarto.
+    static func image(_ name: String, height: CGFloat) -> Image {
+        let original = uiImage(name)
+        let pixels = original.size.height * original.scale
+        var level = 1
+        while level < 8, pixels / CGFloat(level * 2) >= height * 3 { level *= 2 }
+        guard level > 1 else { return Image(uiImage: original) }
+
+        let key = "\(name)@\(level)" as NSString
+        if let cached = cache.object(forKey: key) { return Image(uiImage: cached) }
+        let size = CGSize(
+            width: original.size.width / CGFloat(level), height: original.size.height / CGFloat(level)
+        )
+        let reduced = original.preparingThumbnail(of: size) ?? original
+        cache.setObject(reduced, forKey: key)
+        return Image(uiImage: reduced)
     }
 
     static func uiImage(_ name: String) -> UIImage {
         if let cached = cache.object(forKey: name as NSString) { return cached }
-        guard let image = UIImage(contentsOfFile: url("images/\(name).png").path()) else {
+        guard let image = UIImage(contentsOfFile: url("images/\(name).webp").path()) else {
             assertionFailure("Imagem ausente: \(name)")
             return UIImage()
         }
-        cache.setObject(image, forKey: name as NSString)
-        return image
+        let ready = image.preparingForDisplay() ?? image
+        cache.setObject(ready, forKey: name as NSString)
+        return ready
+    }
+}
+
+/// Quadros das animações de abertura.
+///
+/// Prepara alguns quadros à frente, fora da thread principal, e descarta os que
+/// já passaram. Assim a animação não engasga nem ocupa a memória toda.
+@MainActor
+final class FrameStrip {
+    private static let ahead = 10
+    private let animation: String
+    private let last: Int
+    private var frames: [Int: UIImage] = [:]
+    private var requested: Set<Int> = []
+
+    init(_ animation: String, last: Int) {
+        self.animation = animation
+        self.last = last
+    }
+
+    func image(_ index: Int) -> Image {
+        let index = min(last, max(0, index))
+        for next in index...min(last, index + Self.ahead) where !requested.contains(next) {
+            load(next)
+        }
+        guard let nearest = frames.keys.filter({ $0 <= index }).max() else { return Image(uiImage: UIImage()) }
+        frames = frames.filter { $0.key >= nearest }
+        return Image(uiImage: frames[nearest] ?? UIImage())
+    }
+
+    private func load(_ index: Int) {
+        requested.insert(index)
+        let name = String(format: "%03d", index)
+        let path = SharedAssets.url("images/animations/\(animation)/\(name).webp").path()
+        Task { [weak self] in
+            let image = await Task.detached(priority: .userInitiated) {
+                UIImage(contentsOfFile: path)?.preparingForDisplay()
+            }.value
+            self?.frames[index] = image
+        }
     }
 }
