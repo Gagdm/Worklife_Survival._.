@@ -3,6 +3,7 @@
 `Window.flip` não espera a tela, e a sincronia da placa de vídeo sozinha também não
 basta: em tela cheia o macOS aceita um quadro a cada 8 ms e alterna quadros curtos e
 longos. Aqui o jogo entrega um quadro a cada 1/60 s, e a tela o mostra em sincronia.
+Se a entrega cai bem na virada da tela, `Phase` percebe e muda a hora dela.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ class Screen:
         self.quality = 1.0
         self.upload = 0.003  # segundos para enviar um quadro à placa de vídeo
         self._due = time.perf_counter()
+        self._phase = Phase()
         self._texture: video.Texture | None = None
         self.surface = pygame.Surface(size, depth=32)
         self.refresh()
@@ -47,7 +49,11 @@ class Screen:
         self.upload += (time.perf_counter() - before - self.upload) * 0.2
         self._texture.draw()
         self._wait_turn()
+        before = time.perf_counter()
         self._renderer.present()
+        after = time.perf_counter()
+        if self._phase.is_uneven(after - before):
+            self._due = after + Phase.MARGIN
 
     def _wait_turn(self) -> None:
         """Espera a hora deste quadro. Quem se atrasa sai na hora e recomeça a contagem.
@@ -61,6 +67,31 @@ class Screen:
             time.sleep(left - 0.002)
         while time.perf_counter() < self._due:
             time.sleep(0)
+
+
+class Phase:
+    """Percebe quando os quadros são entregues bem na virada da tela.
+
+    Ali uns pegam a virada e outros esperam a próxima: a tela mostra quadros curtos e
+    longos, mesmo com a entrega regular. O sinal é a espera de `present`, que alterna.
+    """
+
+    MARGIN = 0.005  # leva a entrega para longe da virada
+    CHANGE = 0.0004
+
+    def __init__(self) -> None:
+        self._last = 0.0
+        self._changes = 0.0
+
+    def is_uneven(self, wait: float) -> bool:
+        """Um quadro lento muda a espera uma vez só. Aqui valem as mudanças repetidas."""
+        changed = abs(wait - self._last) > self.CHANGE
+        self._last = wait
+        self._changes = max(0.0, self._changes + (1 if changed else -0.25))
+        if self._changes < 3:
+            return False
+        self._changes = 0.0
+        return True
 
 
 class Quality:

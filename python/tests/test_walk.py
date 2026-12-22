@@ -2,7 +2,7 @@ import pytest
 
 from worklife.adinha import CYCLE, STANCE, blink, foot_position
 from worklife.motion import Gait, bounce
-from worklife.screen import Pace, Quality
+from worklife.screen import Pace, Phase, Quality
 
 
 @pytest.mark.parametrize("stride", [0.4, 1])
@@ -99,3 +99,11 @@ def test_resolution_change_is_not_a_faster_computer():
         for _ in range(quality.WINDOW):
             assert quality.step(0.006 + 0.004 * current**2, current, ("walk",)) == current
         quality.step(0.001, current, ("menu",))
+
+
+def test_delivery_moves_only_when_the_wait_keeps_alternating():
+    """Um quadro lento muda a espera uma vez. Na virada da tela ela alterna sem parar."""
+    phase = Phase()
+    steady = [0.0001] * 30 + [0.008] + [0.0001] * 30
+    assert not any(phase.is_uneven(wait) for wait in steady)
+    assert any(phase.is_uneven(wait) for wait in [0.0012, 0.0012, 0.0001, 0.0001] * 5)
