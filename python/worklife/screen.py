@@ -78,7 +78,8 @@ class Quality:
         self._costs: list[float] = []
         self._moment: tuple = ()
         self._part = 0
-        self._known: dict[tuple, float] = {}  # custo de cada trecho em resolução cheia
+        self._known: dict[tuple, float] = {}  # custo de cada trecho em cada resolução
+        self._heaviest = 0.0  # maior custo já visto, em resolução cheia
 
     def step(self, cost: float, current: float, moment: tuple = ()) -> float:
         """Resolução ideal. `cost` é o trabalho do quadro, sem a espera pela tela.
@@ -97,25 +98,28 @@ class Quality:
         self._part += 1
         faster = False
         if moment and self._part <= 3:
-            faster = self._learn((*moment, self._part), late / current**2)
+            faster = self._learn((*moment, self._part, current), late)
+            self._heaviest = max(self._heaviest, late / current**2)
         if late > self.BUDGET:
             return self.fitting(late, current)
         if faster:
-            best = (self.BUDGET * 0.85 / max(self._known.values())) ** 0.5
-            return max(current, min(1.0, best))
+            return max(current, min(1.0, (self.BUDGET * 0.85 / self._heaviest) ** 0.5))
         return current
 
     def learn_heaviest(self, cost: float, current: float) -> None:
         """Guarda o custo da cena mais pesada, medido antes de o jogo começar."""
-        self._known = {("heaviest",): cost / current**2}
+        self._heaviest = cost / current**2
 
-    def _learn(self, part: tuple, full: float) -> bool:
-        """Compara com a última vez neste trecho. Diz se há bem mais folga do que antes."""
-        known = self._known.setdefault(part, full)
-        ratio = full / known
+    def _learn(self, part: tuple, cost: float) -> bool:
+        """Compara com a última vez neste trecho. Diz se há bem mais folga do que antes.
+
+        Só vale na mesma resolução: o custo não cai na mesma proporção dos pixels.
+        """
+        ratio = cost / self._known.setdefault(part, cost)
         if 0.75 < ratio < 1.33:
             return False
         self._known = {key: value * ratio for key, value in self._known.items()}
+        self._heaviest *= ratio
         return ratio < 1
 
     def fitting(self, cost: float, current: float) -> float:

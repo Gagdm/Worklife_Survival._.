@@ -225,7 +225,8 @@ class Game:
         Só um atraso grande não espera: aí o jogo já está travando.
         """
         current = self.screen.quality
-        best = self.quality.step(cost, current, (self.flow.step,))
+        # Quem já viu a abertura vai direto para o título, que é bem mais leve.
+        best = self.quality.step(cost, current, (self.flow.step, self.has_seen_opening))
         if best != current:
             self._best_quality = best
         is_still = self.flow.step is Step.QUESTION and self.scene.time > 0.8

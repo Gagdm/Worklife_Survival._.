@@ -89,3 +89,13 @@ def test_resolution_returns_when_the_computer_gets_faster():
     current = play(quality, "menu", 0.003, 0.7)
     assert play(quality, "walk", 0.005, current) > 0.95
     assert play(quality, "menu", 0.0015, 1) == 1
+
+
+def test_resolution_change_is_not_a_faster_computer():
+    """Parte do custo não depende dos pixels, então só vale comparar resoluções iguais."""
+    quality = Quality()
+    quality.learn_heaviest(0.013, 0.7)
+    for current in (0.55, 0.7, 0.85, 0.7, 0.55):
+        for _ in range(quality.WINDOW):
+            assert quality.step(0.006 + 0.004 * current**2, current, ("walk",)) == current
+        quality.step(0.001, current, ("menu",))
