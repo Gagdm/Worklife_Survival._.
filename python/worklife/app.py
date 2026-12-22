@@ -9,7 +9,7 @@ import pygame
 
 from worklife import theme
 from worklife.audio import Audio
-from worklife.canvas import BASE_SIZE, Canvas, load_image
+from worklife.canvas import BASE_SIZE, Canvas, Layer, load_image
 from worklife.flow import GameFlow, Step
 from worklife.motion import ease_in_out, progress
 from worklife.scenes import SCENES, Scene
@@ -42,6 +42,7 @@ class Game:
         self.has_seen_opening = False
         self._prepared = (0, 0)
         self._ready: tuple = ()
+        self._painter: threading.Thread | None = None
 
         self.menu: PauseMenu | SettingsMenu | None = None
         self.menu_button = ButtonGroup()
@@ -57,6 +58,7 @@ class Game:
         self.scene: Scene
         self._previous: pygame.Surface | None = None
         self._fade = 1.0
+        self._layers: list[Layer] | None = None
         self._enter_step()
 
     @property
@@ -108,6 +110,8 @@ class Game:
             self.audio.start_music()
         scene_type = SCENES[self.flow.step]
         if not isinstance(getattr(self, "scene", None), scene_type):
+            if hasattr(self, "scene") and self.scene.scrolls:
+                self.scene.draw(self.canvas)  # a passagem suave parte da imagem completa
             pointer = self.scene.controls.pointer if hasattr(self, "scene") else (-1, -1)
             self.scene = scene_type(self)
             self.scene.controls.pointer = pointer
@@ -145,7 +149,10 @@ class Game:
             return
         self._prepared = size
         names = [*(chapter.background for chapter in self.story.chapters), "doorway"]
-        threading.Thread(target=self.canvas.prepare_backgrounds, args=(names,), daemon=True).start()
+        self._painter = threading.Thread(
+            target=self.canvas.prepare_backgrounds, args=(names,), daemon=True
+        )
+        self._painter.start()
 
     def _prepare_outcomes(self) -> None:
         """Com a pergunta parada na tela, deixa prontos os dois resultados possíveis."""
@@ -156,6 +163,16 @@ class Game:
             return
         self._ready = size, chapter
         threading.Thread(target=OutcomeScene.prepare, args=(self, size), daemon=True).start()
+
+    def _prepare_walk(self) -> None:
+        """Também na pergunta, envia à placa de vídeo as salas da próxima caminhada."""
+        if self.flow.step is not Step.QUESTION or self.scene.time < 0.8:
+            return
+        if self._painter is None or self._painter.is_alive():
+            return
+        for chapter in self.story.chapters[self.flow.chapter : self.flow.chapter + 2]:
+            if self.screen.keep(self.canvas.backdrop(chapter.background)):
+                return  # uma por quadro
 
     def _pointer(self, position: tuple[int, int]) -> tuple[float, float]:
         """O mouse vem em pontos; em telas Retina cada ponto tem mais de um pixel."""
@@ -190,7 +207,11 @@ class Game:
 
     def draw(self) -> None:
         self._refresh_canvas()
-        self.scene.draw(self.canvas)
+        # Com o menu aberto nada anda, e o véu escuro precisa da imagem completa.
+        scrolls = self.scene.scrolls and not self.menu
+        canvas = self._front_canvas() if scrolls else self.canvas
+        self._layers = canvas.layers
+        self.scene.draw(canvas)
         if self._previous:
             t = ease_in_out(progress(self._fade, 0, self.scene.fade_in))
             if t < 1:
@@ -199,12 +220,18 @@ class Game:
             else:
                 self._previous = None
         if self.flow.can_pause:
-            self.menu_button.draw(self.canvas)
+            self.menu_button.draw(canvas)
             answered = self.scene.time if self.flow.step is Step.OUTCOME else 9
             total = len(self.story.chapters)
-            scoreboard(self.canvas, SCORE_X, MENU_Y, self.results, total, answered)
+            scoreboard(canvas, SCORE_X, MENU_Y, self.results, total, answered)
         if self.menu:
-            self.menu.draw(self.canvas)
+            self.menu.draw(canvas)
+
+    def _front_canvas(self) -> Canvas:
+        """Tela transparente: o cenário vai separado e a placa de vídeo o move."""
+        canvas = Canvas(self.screen.overlay())
+        canvas.layers = []
+        return canvas
 
     def _warm_up(self) -> None:
         """Prepara a tela inicial e escolhe a resolução que este computador aguenta."""
@@ -246,8 +273,9 @@ class Game:
             self.draw()
             self._prepare_backgrounds()
             self._prepare_outcomes()
+            self._prepare_walk()
             self._adjust_quality(time.perf_counter() - now + self.screen.upload)
-            self.screen.present()
+            self.screen.present(self._layers)
 
 
 def main() -> None:

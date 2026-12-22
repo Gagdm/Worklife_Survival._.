@@ -19,6 +19,7 @@ class WalkScene(Scene):
     def enter(self, step: Step) -> None:
         super().enter(step)
         self.leaving = step is Step.LEAVE
+        self.scrolls = not self.leaving
         chapters = self.story.chapters
         index = self.game.flow.chapter
         self.current = chapters[index].background

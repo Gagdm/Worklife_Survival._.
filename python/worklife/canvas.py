@@ -216,6 +216,10 @@ def _wrap(text: str, limit: float, weight: str, pixels: int, balanced: bool) -> 
     return lines
 
 
+# Imagem, recorte e posição horizontal, em pixels. A posição pode ter fração.
+Layer = tuple[pygame.Surface, pygame.Rect, float]
+
+
 class Canvas:
     def __init__(self, surface: pygame.Surface) -> None:
         self.surface = surface
@@ -223,6 +227,8 @@ class Canvas:
         self.scale = min(width / BASE_SIZE[0], height / BASE_SIZE[1])
         self.width = width / self.scale
         self.height = height / self.scale
+        # Cenários que a placa de vídeo desenha atrás desta tela, quando a cena rola.
+        self.layers: list[Layer] | None = None
 
     def px(self, value: float) -> int:
         return round(value * self.scale)
@@ -324,6 +330,9 @@ class Canvas:
             background_image(name, *self._background_size()[2])
             time.sleep(0.2)  # deixa o jogo respirar entre um e outro
 
+    def backdrop(self, name: str) -> pygame.Surface:
+        return background_image(name, *self._background_size()[2])
+
     def background(
         self, name: str, offset_x: float = 0, dim: tuple | None = None, amount: float = 0
     ) -> None:
@@ -336,11 +345,14 @@ class Canvas:
         if dim and percent:
             picture = _dimmed(name, *size, dim, percent)
         else:
-            picture = background_image(name, *size)
+            picture = self.backdrop(name)
         crop_x = self.px((width - self.width) / 2)
         crop_y = self.px((height - self.height) * 0.85)
         area = pygame.Rect(crop_x, crop_y, self.surface.get_width() + 1, self.surface.get_height())
-        self.surface.blit(picture, (self.px(offset_x), 0), area)
+        if self.layers is None:
+            self.surface.blit(picture, (self.px(offset_x), 0), area)
+        else:
+            self.layers.append((picture, area.clip(picture.get_rect()), offset_x * self.scale))
 
     # ------------------------------------------------------------------ texto
 

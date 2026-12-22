@@ -14,7 +14,11 @@ import time
 import pygame
 from pygame._sdl2 import video
 
+from worklife.canvas import Layer
+
 FRAME_RATE = 60
+# Transparente, mas em tom médio: ao ampliar, a borda dos desenhos se mistura com ele.
+EDGE = (150, 100, 70, 0)
 
 
 class Screen:
@@ -29,6 +33,9 @@ class Screen:
         self._due = time.perf_counter()
         self._phase = Phase()
         self._texture: video.Texture | None = None
+        self._front: video.Texture | None = None
+        self._overlay = pygame.Surface((1, 1), pygame.SRCALPHA)
+        self._kept: list[tuple[pygame.Surface, video.Texture]] = []
         self.surface = pygame.Surface(size, depth=32)
         self.refresh()
 
@@ -43,17 +50,53 @@ class Screen:
             self._texture = video.Texture(self._renderer, size, depth=32, streaming=True)
         return self.surface
 
-    def present(self) -> None:
+    def present(self, layers: list[Layer] | None = None) -> None:
+        """Mostra o quadro. Com `layers`, mostra os cenários e, na frente, o `overlay`."""
         before = time.perf_counter()
-        self._texture.update(self.surface)
+        if layers:
+            self._draw_layers(layers)
+        texture, surface = (self._front, self._overlay) if layers else (self._texture, self.surface)
+        texture.update(surface)
         self.upload += (time.perf_counter() - before - self.upload) * 0.2
-        self._texture.draw()
+        texture.draw()
         self._wait_turn()
         before = time.perf_counter()
         self._renderer.present()
         after = time.perf_counter()
         if self._phase.is_uneven(after - before):
             self._due = after + Phase.MARGIN
+
+    def overlay(self) -> pygame.Surface:
+        """Superfície transparente, para o que fica na frente de um cenário em movimento."""
+        if self._overlay.get_size() != self.surface.get_size():
+            self._overlay = pygame.Surface(self.surface.get_size(), pygame.SRCALPHA)
+            self._front = video.Texture(
+                self._renderer, self._overlay.get_size(), depth=32, streaming=True
+            )
+            self._front.blend_mode = pygame.BLENDMODE_BLEND
+        self._overlay.fill(EDGE)
+        return self._overlay
+
+    def keep(self, picture: pygame.Surface) -> bool:
+        """Deixa um cenário na placa de vídeo. Diz se foi preciso enviá-lo agora."""
+        if any(kept is picture for kept, _ in self._kept):
+            return False
+        # Dois bastam: a sala em que ela está e a próxima.
+        self._kept = [
+            *self._kept[-1:],
+            (picture, video.Texture.from_surface(self._renderer, picture)),
+        ]
+        return True
+
+    def _draw_layers(self, layers: list[Layer]) -> None:
+        """Em pixels inteiros, o cenário avançaria 8, 9, 8 pixels e pareceria tremer."""
+        width, height = self._renderer.get_viewport().size
+        across, down = width / self.surface.get_width(), height / self.surface.get_height()
+        for picture, area, x in layers:
+            self.keep(picture)
+            texture = next(texture for kept, texture in self._kept if kept is picture)
+            place = pygame.FRect(x * across, 0, area.width * across, area.height * down)
+            texture.draw(srcrect=area, dstrect=place)
 
     def _wait_turn(self) -> None:
         """Espera a hora deste quadro. Quem se atrasa sai na hora e recomeça a contagem.

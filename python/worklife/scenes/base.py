@@ -18,6 +18,8 @@ class Scene:
     # Duração da passagem suave ao entrar na cena. Zero é corte seco, usado
     # quando a cena anterior termina exatamente na mesma imagem.
     fade_in = 0.35
+    # O cenário anda. Quem o move é a placa de vídeo, que não arredonda a posição.
+    scrolls = False
 
     def __init__(self, game: Game) -> None:
         self.game = game

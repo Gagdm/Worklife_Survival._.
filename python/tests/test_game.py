@@ -145,3 +145,22 @@ def test_title_stays_clear_of_the_settings_button(size):
     letters = FacadeScene(game).title_size(canvas)
     width = canvas.text_size(game.story.title, letters, "display")[0] + letters * 0.13
     assert (canvas.width - width) / 2 > SETTINGS.right + 15
+
+
+def test_graphics_card_moves_the_rooms_during_the_walk():
+    """O cenário anda sem arredondar. Com o menu aberto, a imagem volta a ser uma só."""
+    pygame.init()
+    game = Game()
+    game.flow.step = Step.WALK
+    game.flow.choices = [0]
+    game._enter_step()
+    game._previous = None
+    game.scene.time = 1.7
+    game.draw()
+    rooms = game._layers
+    assert len(rooms) == 2
+    assert rooms[1][2] - rooms[0][2] == pytest.approx(game.canvas.surface.get_width())
+    game.screen.present(rooms)
+    game.toggle_pause()
+    game.draw()
+    assert game._layers is None
