@@ -84,6 +84,8 @@ projeto), então não existe uma segunda cópia das imagens.
 - **Placar.** As quatro maçãs no topo começam escuras, ganham cor no acerto e ficam amassadas no erro. A
   forma também muda, para não depender só da cor. O final e a reação da adinha seguem o número de acertos
   e ficam em `endings`, no `story.json`.
+- **Título e trilha.** `tools/build_title.py` desenha o letreiro de aço da tela inicial, e `tools/build_music.py`
+  toca a trilha com gravações livres de instrumentos reais. O cabeçalho dele diz o que baixar.
 - **Fontes.** Títulos e botões usam a Titan One nas duas versões. Nos textos, o iOS usa a SF Pro Rounded,
   do sistema. A licença da San Francisco não permite distribuí-la em um jogo para outras plataformas,
   então o Python usa a Nunito, que tem o mesmo desenho arredondado e licença aberta.
