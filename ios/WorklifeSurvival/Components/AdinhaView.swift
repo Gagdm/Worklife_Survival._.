@@ -286,88 +286,95 @@ enum Footstep {
 }
 
 /// Caminhada para a direita, montada com corpo, folha, braços e pernas.
+///
+/// Cada peça é uma camada pronta, e a placa de vídeo só gira e move. Redesenhar
+/// as imagens grandes a cada quadro travava a caminhada na janela.
 struct WalkingAdinhaView: View {
+    private static let waist = CGPoint(x: 262, y: 396)
+    private static let arm = CGSize(width: 60, height: 90)
+    private static let shoulder = CGPoint(x: 30, y: 20)
+
     let feet: CGPoint
     let height: CGFloat
     let step: Gait.Moment
 
-    var body: some View {
-        Canvas { context, _ in
-            var rig = context
-            let unit = height / AdinhaView.bodyHeight
-            rig.translateBy(x: feet.x, y: feet.y)
-            rig.scaleBy(x: unit, y: unit)
-            rig.translateBy(x: -262, y: -424)
-            draw(in: rig, unit: unit)
-        }
-        .accessibilityHidden(true)
-    }
+    private var unit: CGFloat { height / AdinhaView.bodyHeight }
 
-    /// Daqui em diante, tudo em unidades da moldura do desenho (510 × 450).
-    private func draw(in context: GraphicsContext, unit: CGFloat) {
+    // As medidas estão em unidades da moldura do desenho (510 × 450).
+    var body: some View {
         let (phase, stride) = (step.phase, step.stride)
         // O corpo sobe quando um pé passa pelo outro e desce quando os dois estão no
         // chão. Tudo se repete a cada passo, igual para os dois lados: senão, ela manca.
         let beat = 4 * .pi * (phase - Footstep.stance / 2)
         let drop = -(1 + 3.5 * cos(beat)) * stride
         let roll = (2.4 + 0.9 * sin(beat)) * stride
-
-        /// Pezinho curto e redondo, como o da pose parada, meio escondido no corpo.
-        func leg(_ phase: Double, hip: Double, isFar: Bool) {
-            let (advance, lift, tilt) = Footstep.position(phase: phase, stride: stride)
-            var layer = context
-            layer.translateBy(x: hip + advance, y: 391 - lift)
-            layer.rotate(by: .degrees(tilt * 0.6))
-            // O lado de trás fica mais escuro, para dar profundidade.
-            layer.fill(
-                Path(ellipseIn: CGRect(x: -31, y: -34, width: 62, height: 68)),
-                with: .color(isFar ? Color(179, 43, 19) : Theme.red)
-            )
-        }
-
-        /// Peça em imagem, girada em torno do pivô.
-        func part(
-            _ name: String, size: CGSize = AdinhaView.frame, pivot: CGPoint, at point: CGPoint,
-            degrees: Double, tint: Double = 1
-        ) {
-            var layer = context
-            layer.translateBy(x: point.x, y: point.y)
-            layer.rotate(by: .degrees(degrees))
-            if tint < 1 { layer.addFilter(.colorMultiply(Color(white: tint))) }
-            layer.draw(
-                SharedAssets.image("adinha/\(name)", height: size.height * unit),
-                in: CGRect(x: -pivot.x, y: -pivot.y, width: size.width, height: size.height)
-            )
-        }
+        // Cada braço vai para o lado contrário do pé que está embaixo dele.
+        let swing = 26 * cos(2 * .pi * phase) * stride
+        // A folha chega um pouco depois do corpo, como uma antena.
+        let late = 4 * sin(4 * .pi * (phase - 0.13)) * stride
 
         /// Leva um ponto do corpo para onde ele está depois de girar.
         func onBody(_ x: Double, _ y: Double) -> CGPoint {
-            let (dx, dy) = (x - 262, y - 396)
+            let (dx, dy) = (x - Self.waist.x, y - Self.waist.y)
             let angle = roll * .pi / 180
             return CGPoint(
-                x: 262 + dx * cos(angle) - dy * sin(angle),
-                y: 396 + drop + dx * sin(angle) + dy * cos(angle)
+                x: Self.waist.x + dx * cos(angle) - dy * sin(angle),
+                y: Self.waist.y + drop + dx * sin(angle) + dy * cos(angle)
             )
         }
 
-        let arm = CGSize(width: 60, height: 90)
-        let shoulder = CGPoint(x: 30, y: 20)
-        // Cada braço vai para o lado contrário do pé que está embaixo dele.
-        let swing = 26 * cos(2 * .pi * phase) * stride
-        part("walkArm", size: arm, pivot: shoulder, at: onBody(424, 262), degrees: roll - swing, tint: 0.82)
-        leg(phase + 0.5, hip: 266, isFar: true)
-        leg(phase, hip: 258, isFar: false)
-        let waist = CGPoint(x: 262, y: 396)
-        part("walkBody", pivot: waist, at: CGPoint(x: 262, y: 396 + drop), degrees: roll)
-        // A folha chega um pouco depois do corpo, como uma antena.
-        let late = 4 * sin(4 * .pi * (phase - 0.13)) * stride
-        part(
-            "walkCrown", pivot: CGPoint(x: 280, y: 96), at: onBody(280, 96),
-            degrees: roll + late
-        )
-        part(
-            "walkArm", size: arm, pivot: shoulder, at: onBody(100, 258),
-            degrees: roll + swing, tint: 0.925
-        )
+        return ZStack {
+            part(
+                "walkArm", size: Self.arm, pivot: Self.shoulder, at: onBody(424, 262),
+                degrees: roll - swing, tint: 0.82
+            )
+            leg(phase + 0.5, stride: stride, hip: 266, isFar: true)
+            leg(phase, stride: stride, hip: 258, isFar: false)
+            part(
+                "walkBody", pivot: Self.waist, at: CGPoint(x: Self.waist.x, y: Self.waist.y + drop),
+                degrees: roll
+            )
+            part("walkCrown", pivot: CGPoint(x: 280, y: 96), at: onBody(280, 96), degrees: roll + late)
+            part(
+                "walkArm", size: Self.arm, pivot: Self.shoulder, at: onBody(100, 258),
+                degrees: roll + swing, tint: 0.925
+            )
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Ponto da moldura na tela.
+    private func place(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: feet.x + (point.x - 262) * unit, y: feet.y + (point.y - 424) * unit)
+    }
+
+    /// Pezinho curto e redondo, como o da pose parada, meio escondido no corpo.
+    private func leg(_ phase: Double, stride: Double, hip: Double, isFar: Bool) -> some View {
+        let (advance, lift, tilt) = Footstep.position(phase: phase, stride: stride)
+        // O lado de trás fica mais escuro, para dar profundidade.
+        return Ellipse()
+            .fill(isFar ? Color(179, 43, 19) : Theme.red)
+            .frame(width: 62 * unit, height: 68 * unit)
+            .rotationEffect(.degrees(tilt * 0.6))
+            .position(place(CGPoint(x: hip + advance, y: 391 - lift)))
+    }
+
+    /// Peça em imagem, girada em torno do pivô.
+    private func part(
+        _ name: String, size: CGSize = AdinhaView.frame, pivot: CGPoint, at point: CGPoint,
+        degrees: Double, tint: Double = 1
+    ) -> some View {
+        let target = place(point)
+        return SharedAssets.image("adinha/\(name)", height: size.height * unit)
+            .resizable()
+            .interpolation(.high)
+            .colorMultiply(Color(white: tint))
+            .frame(width: size.width * unit, height: size.height * unit)
+            .rotationEffect(
+                .degrees(degrees), anchor: UnitPoint(x: pivot.x / size.width, y: pivot.y / size.height)
+            )
+            .position(
+                x: target.x + (size.width / 2 - pivot.x) * unit, y: target.y + (size.height / 2 - pivot.y) * unit
+            )
     }
 }
