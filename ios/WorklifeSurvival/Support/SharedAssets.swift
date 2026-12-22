@@ -21,7 +21,7 @@ enum SharedAssets {
     static func warmUp() {
         Task.detached(priority: .userInitiated) {
             _ = Scenery.shared
-            for name in ["walkBody", "walkCrown", "walkArm", "normal", "happy", "okays"] {
+            for name in ["walkBody", "walkCrown", "walkArm", "normal", "happy", "cheer"] {
                 _ = uiImage("adinha/\(name)")
             }
         }

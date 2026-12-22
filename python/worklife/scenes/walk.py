@@ -14,8 +14,7 @@ from worklife.scenes.office import ADINHA_HEIGHT, ADINHA_X, GROUND
 
 class WalkScene(Scene):
     fade_in = 0
-    START, WALK = 0.15, 3.5
-    DURATION = 3.95
+    START = 0.15
 
     def enter(self, step: Step) -> None:
         super().enter(step)
@@ -27,18 +26,27 @@ class WalkScene(Scene):
         # A distância muda com a largura da janela; o percurso é refeito junto.
         self._gait: tuple[float, Gait] | None = None
 
+    @property
+    def _walk_time(self) -> float:
+        """Janelas largas têm mais chão, então a caminhada dura um pouco mais."""
+        return min(5.4, max(3.8, 4.2 * self.game.canvas.width / 1280))
+
+    @property
+    def duration(self) -> float:
+        return self.START + self._walk_time + 0.3
+
     def update(self, delta: float) -> None:
         super().update(delta)
-        if self.time >= self.DURATION:
+        if self.time >= self.duration:
             self.game.advance()
 
     def skip(self) -> None:
-        self.time = max(self.time, self.DURATION - 0.1)
+        self.time = max(self.time, self.duration - 0.1)
 
     def _walk(self, distance: float) -> tuple[float, float, float]:
         if not self._gait or self._gait[0] != distance:
             cycle = adinha.CYCLE * ADINHA_HEIGHT
-            self._gait = distance, Gait(distance, self.WALK, cycle, self.START)
+            self._gait = distance, Gait(distance, self._walk_time, cycle, self.START)
         return self._gait[1].at(self.time)
 
     def draw(self, canvas: Canvas) -> None:
@@ -52,14 +60,14 @@ class WalkScene(Scene):
             canvas.background(self.next, canvas.width - travelled)
 
         adinha.draw_shadow(canvas, x, ground, ADINHA_HEIGHT)
-        if self.START <= self.time < self.START + self.WALK:
+        if self.START <= self.time < self.START + self._walk_time:
             adinha.draw_walking(canvas, x, ground, ADINHA_HEIGHT, phase, stride)
         else:
             # Vira de lado e de frente com uma mola curta, em vez de um corte seco.
-            settle = progress(self.time, self.START + self.WALK, 0.3)
+            settle = progress(self.time, self.START + self._walk_time, 0.3)
             squash = 1 - 0.07 * math.cos(settle * 7) * (1 - settle)
             if self.time < self.START:
                 squash = 1 - 0.07 * progress(self.time, 0, self.START)
             adinha.draw(canvas, "normal", x, ground, ADINHA_HEIGHT, squash)
         if self.leaving:
-            canvas.fill(theme.WHITE, progress(self.time, self.DURATION - 0.7, 0.6))
+            canvas.fill(theme.WHITE, progress(self.time, self.duration - 0.7, 0.6))

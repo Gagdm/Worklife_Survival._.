@@ -31,6 +31,7 @@ WALK_FROM = WINDOW.x - 92
 WALK_START, WALK_END = 0.3, 3.0
 OPEN_START, OPEN_END = 3.9, 5.6
 JUMP_START, JUMP_END = 4.55, 5.4
+WINK_AT = 3.3
 TITLE_AT = 5.35
 READY_AT = 6.0
 
@@ -127,10 +128,13 @@ class FacadeScene(Scene):
             crouch = ease_in_out(progress(self.time, JUMP_START - 0.3, 0.3))
             settle = progress(self.time, WALK_END, 0.45)
             bounce = 0.06 * math.cos(settle * 7) * (1 - settle)
-            blink = 3.4 < self.time < 3.75
-            adinha.draw(
-                canvas, "okays" if blink else "normal", px, py, height, 1 - bounce - 0.12 * crouch
-            )
+            squash = 1 - bounce - 0.12 * crouch
+            wink = self.time - WINK_AT
+            if adinha.CLOSE <= wink < adinha.CLOSE + 0.38:
+                adinha.draw_wink(canvas, px, py, height, wink, squash)
+            else:
+                # De braço abaixado o olho é o mesmo, então a troca não aparece.
+                adinha.draw_wink(canvas, px, py, height, wink, squash, "normal")
         canvas.surface.set_clip(None)
 
     # ------------------------------------------------------------------ desenho

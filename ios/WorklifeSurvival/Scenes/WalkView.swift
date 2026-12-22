@@ -3,13 +3,15 @@ import SwiftUI
 /// Caminhada entre as salas.
 struct WalkView: View {
     private static let start = 0.15
-    private static let walk = 3.5
-    private static let duration = 3.95
 
     @Environment(GameModel.self) private var game
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var clock = SceneClock()
     let stage: Stage
+
+    /// Telas largas têm mais chão, então a caminhada dura um pouco mais.
+    private var walk: Double { min(5.4, max(3.8, stage.size.width / stage.adinhaHeight * 0.82)) }
+    private var duration: Double { Self.start + walk + 0.3 }
 
     var body: some View {
         // No último mês ela sai pela direita e o cenário clareia.
@@ -17,7 +19,7 @@ struct WalkView: View {
         let chapters = game.story.chapters
         let index = game.flow.chapter
         let gait = Gait(
-            distance: stage.size.width, duration: Self.walk,
+            distance: stage.size.width, duration: walk,
             cycle: Footstep.cycle * stage.adinhaHeight, start: Self.start
         )
 
@@ -32,27 +34,27 @@ struct WalkView: View {
                         .offset(x: stage.size.width - step.distance)
                 }
                 AdinhaShadow(feet: feet, height: stage.adinhaHeight)
-                if time >= Self.start, time < Self.start + Self.walk {
+                if time >= Self.start, time < Self.start + walk {
                     WalkingAdinhaView(feet: feet, height: stage.adinhaHeight, step: step)
                 } else {
                     AdinhaView(
                         pose: .normal, feet: feet, height: stage.adinhaHeight, squash: turningSquash(at: time)
                     )
                 }
-                Color.white.opacity(isLeaving ? Motion.progress(time, from: Self.duration - 0.7, lasting: 0.6) : 0)
+                Color.white.opacity(isLeaving ? Motion.progress(time, from: duration - 0.7, lasting: 0.6) : 0)
             }
-            .at(Self.duration, time: time) { game.advance() }
+            .at(duration, time: time) { game.advance() }
         }
         .contentShape(.rect)
-        .onTapGesture { clock.jump(to: Self.duration - 0.1) }
-        .onAppear { if reduceMotion { clock.jump(to: Self.duration - 0.1) } }
+        .onTapGesture { clock.jump(to: duration - 0.1) }
+        .onAppear { if reduceMotion { clock.jump(to: duration - 0.1) } }
         .accessibilityHidden(true)
     }
 
     /// Vira de lado e de frente com uma mola curta, em vez de um corte seco.
     private func turningSquash(at time: Double) -> Double {
         if time < Self.start { return 1 - 0.07 * Motion.progress(time, from: 0, lasting: Self.start) }
-        let settle = Motion.progress(time, from: Self.start + Self.walk, lasting: 0.3)
+        let settle = Motion.progress(time, from: Self.start + walk, lasting: 0.3)
         return 1 - 0.07 * cos(settle * 7) * (1 - settle)
     }
 }

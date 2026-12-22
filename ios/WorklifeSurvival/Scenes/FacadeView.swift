@@ -18,6 +18,7 @@ struct FacadeView: View {
     private static let walk = (start: 0.3, end: 3.0)
     private static let open = (start: 3.9, end: 5.6)
     private static let jump = (start: 4.55, end: 5.4)
+    private static let winkAt = 3.3
     private static let titleAt = 5.35
     private static let readyAt = 6.0
 
@@ -137,9 +138,11 @@ struct FacadeView: View {
                 let settle = Motion.progress(time, from: Self.walk.end, lasting: 0.45)
                 let bounce = 0.06 * cos(settle * 7) * (1 - settle)
                 let crouch = Motion.easeInOut(Motion.progress(time, from: Self.jump.start - 0.3, lasting: 0.3))
-                AdinhaView(
-                    pose: (3.4..<3.75).contains(time) ? .okays : .normal,
-                    feet: feet, height: height, squash: 1 - bounce - 0.12 * crouch
+                let wink = time - Self.winkAt
+                // De braço abaixado o olho é o mesmo, então a troca não aparece.
+                WinkingAdinhaView(
+                    pose: Eyelid.winkClosed.contains(wink) ? .cheer : .normal,
+                    feet: feet, height: height, time: wink, squash: 1 - bounce - 0.12 * crouch
                 )
             }
         }
@@ -208,7 +211,7 @@ struct FacadeView: View {
             }
             .stroke(Theme.ink, lineWidth: 4 * stage.interface)
             .accessibilityHidden(true)
-            Button {
+            KeyButton(radius: 24) {
                 game.audio.play(.tap)
                 game.advance()
             } label: {
@@ -217,7 +220,6 @@ struct FacadeView: View {
                     .foregroundStyle(.white)
                     .frame(width: rect.width, height: rect.height - Theme.lip * stage.interface)
             }
-            .buttonStyle(KeyButtonStyle(radius: 24))
             .position(x: rect.midX, y: rect.midY)
             .allowsHitTesting(!isFalling)
         }

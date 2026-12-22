@@ -1,6 +1,6 @@
 import pytest
 
-from worklife.adinha import CYCLE, STANCE, foot_position
+from worklife.adinha import CYCLE, STANCE, blink, foot_position
 from worklife.motion import Gait
 
 
@@ -30,3 +30,10 @@ def test_gait_covers_the_distance_and_stops_smoothly():
     first = gait.at(0.52)[0]
     middle = gait.at(2.02)[0] - gait.at(2.0)[0]
     assert first < middle / 4
+
+
+def test_blink_is_gradual():
+    """Nenhum quadro salta mais que um terço do caminho."""
+    frames = [blink(index / 60) for index in range(660)]
+    assert max(frames) == 1
+    assert all(abs(after - before) < 0.34 for before, after in zip(frames, frames[1:]))
