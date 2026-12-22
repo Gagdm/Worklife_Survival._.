@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+import math
+
 from worklife import adinha, theme
 from worklife.canvas import Canvas
 from worklife.flow import Step
-from worklife.motion import ease_in_out, lerp, progress
+from worklife.motion import Gait, progress
 from worklife.scenes.base import Scene
 from worklife.scenes.office import ADINHA_HEIGHT, ADINHA_X, GROUND
 
-STEP_LENGTH = 210  # distância percorrida em um ciclo, para o pé não deslizar
-
 
 class WalkScene(Scene):
-    DURATION = 2.6
+    fade_in = 0
+    START, WALK = 0.15, 3.5
+    DURATION = 3.95
 
     def enter(self, step: Step) -> None:
         super().enter(step)
@@ -22,6 +24,8 @@ class WalkScene(Scene):
         index = self.game.flow.chapter
         self.current = chapters[index].background
         self.next = None if self.leaving else chapters[index + 1].background
+        # A distância muda com a largura da janela; o percurso é refeito junto.
+        self._gait: tuple[float, Gait] | None = None
 
     def update(self, delta: float) -> None:
         super().update(delta)
@@ -31,22 +35,31 @@ class WalkScene(Scene):
     def skip(self) -> None:
         self.time = max(self.time, self.DURATION - 0.1)
 
+    def _walk(self, distance: float) -> tuple[float, float, float]:
+        if not self._gait or self._gait[0] != distance:
+            cycle = adinha.CYCLE * ADINHA_HEIGHT
+            self._gait = distance, Gait(distance, self.WALK, cycle, self.START)
+        return self._gait[1].at(self.time)
+
     def draw(self, canvas: Canvas) -> None:
-        t = ease_in_out(progress(self.time, 0.2, self.DURATION - 0.3))
+        travelled, phase, stride = self._walk(canvas.width)
         x, ground = canvas.width * ADINHA_X, canvas.height * GROUND
+        canvas.background(self.current, 0 if self.leaving else -travelled)
         if self.leaving:
             # No último mês ela sai pela direita e o cenário clareia.
-            travelled = t * canvas.width
-            canvas.background(self.current)
-            adinha.draw_walking(
-                canvas, x + travelled, ground, ADINHA_HEIGHT, travelled / STEP_LENGTH
-            )
-            canvas.fill(theme.WHITE, progress(self.time, self.DURATION - 0.7, 0.6))
-            return
-        travelled = t * canvas.width
-        canvas.background(self.current, -travelled)
-        canvas.background(self.next, lerp(canvas.width, 0, t))
-        if progress(self.time, 0.2, self.DURATION - 0.3) >= 1:
-            adinha.draw(canvas, "normal", x, ground, ADINHA_HEIGHT)
+            x += travelled
         else:
-            adinha.draw_walking(canvas, x, ground, ADINHA_HEIGHT, 0.25 + travelled / STEP_LENGTH)
+            canvas.background(self.next, canvas.width - travelled)
+
+        adinha.draw_shadow(canvas, x, ground, ADINHA_HEIGHT)
+        if self.START <= self.time < self.START + self.WALK:
+            adinha.draw_walking(canvas, x, ground, ADINHA_HEIGHT, phase, stride)
+        else:
+            # Vira de lado e de frente com uma mola curta, em vez de um corte seco.
+            settle = progress(self.time, self.START + self.WALK, 0.3)
+            squash = 1 - 0.07 * math.cos(settle * 7) * (1 - settle)
+            if self.time < self.START:
+                squash = 1 - 0.07 * progress(self.time, 0, self.START)
+            adinha.draw(canvas, "normal", x, ground, ADINHA_HEIGHT, squash)
+        if self.leaving:
+            canvas.fill(theme.WHITE, progress(self.time, self.DURATION - 0.7, 0.6))

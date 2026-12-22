@@ -29,3 +29,36 @@ def spring(t: float) -> float:
     if t in (0, 1):
         return t
     return 1 - math.exp(-6.5 * t) * math.cos(9 * t)
+
+
+class Gait:
+    """Percurso a pé: arranca, mantém o ritmo e freia, com passos na medida.
+
+    A cada instante guarda a distância percorrida, a fase do passo (um ciclo
+    tem dois passos) e o tamanho da passada. Como a fase nasce da distância, o
+    pé que está no chão nunca escorrega.
+    """
+
+    STEPS = 240
+
+    def __init__(self, distance: float, duration: float, cycle: float, start: float = 0) -> None:
+        self.start, self.duration = start, duration
+        speeds = []
+        for index in range(self.STEPS):
+            t = (index + 0.5) / self.STEPS * duration
+            speeds.append(ease_in_out(min(1, t / 0.4, (duration - t) / 0.5)))
+        unit = distance / sum(speeds)
+        self._rows = [(0.0, 0.25, 0.0)]
+        travelled, phase = 0.0, 0.25
+        for speed in speeds:
+            stride = max(0.35, speed)
+            travelled += speed * unit
+            phase += speed * unit / (cycle * stride)
+            self._rows.append((travelled, phase, stride))
+
+    def at(self, time: float) -> tuple[float, float, float]:
+        """Distância, fase e passada (0 a 1) no instante `time`."""
+        position = progress(time, self.start, self.duration) * self.STEPS
+        index = min(self.STEPS - 1, int(position))
+        a, b = self._rows[index], self._rows[index + 1]
+        return tuple(lerp(x, y, position - index) for x, y in zip(a, b))
