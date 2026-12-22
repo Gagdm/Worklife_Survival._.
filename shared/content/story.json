@@ -23,11 +23,11 @@
       ],
       "options": [
         {
-          "text": "Começar a executar imediatamente as ações que ela acha pertinentes para adiantar o projeto",
+          "text": "Começar a executar imediatamente as ações que ela acha pertinentes para adiantar o projeto.",
           "correct": false
         },
         {
-          "text": "Definir prioridades e prazos, organizar tarefas e alinhar a equipe",
+          "text": "Definir prioridades e prazos, organizar tarefas e alinhar a equipe.",
           "correct": true
         }
       ],
@@ -67,8 +67,8 @@
         "O time teve uma ideia superinovadora, mas ainda não sabe se ela realmente resolve um problema dos usuários."
       ],
       "options": [
-        { "text": "Seguir com a ideia, já que parece muito boa", "correct": false },
-        { "text": "Entender as necessidades dos usuários antes de decidir", "correct": true }
+        { "text": "Seguir com a ideia, já que parece muito boa.", "correct": false },
+        { "text": "Entender as necessidades dos usuários antes de decidir.", "correct": true }
       ],
       "case": {
         "name": "Windows 8",
@@ -103,9 +103,9 @@
       "headline": "O produto ficou pronto!",
       "body": ["Agora Adinha precisa ajudar o time no marketing."],
       "options": [
-        { "text": "Divulgar para o maior número possível de pessoas", "correct": false },
+        { "text": "Divulgar para o maior número possível de pessoas.", "correct": false },
         {
-          "text": "Definir um público e direcionar a comunicação para gerar identificação",
+          "text": "Definir um público e direcionar a comunicação para gerar identificação.",
           "correct": true
         }
       ],
@@ -145,8 +145,8 @@
         "Agora Adinha e seu time precisam pensar no futuro do produto."
       ],
       "options": [
-        { "text": "Focar apenas nos resultados atuais", "correct": false },
-        { "text": "Analisar o cenário e pensar em longo prazo", "correct": true }
+        { "text": "Focar apenas nos resultados atuais.", "correct": false },
+        { "text": "Analisar o cenário e pensar em longo prazo.", "correct": true }
       ],
       "case": {
         "name": "Nokia",
