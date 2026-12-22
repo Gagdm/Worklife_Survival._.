@@ -14,6 +14,7 @@ from worklife.flow import GameFlow, Step
 from worklife.motion import ease_in_out, progress
 from worklife.scenes import SCENES, Scene
 from worklife.scenes.facade import FacadeScene
+from worklife.scenes.outcome import OutcomeScene
 from worklife.scenes.pause import PauseMenu
 from worklife.scenes.settings import SettingsMenu
 from worklife.screen import Pace, Screen
@@ -38,6 +39,7 @@ class Game:
         self.clock = 0.0  # tempo contínuo, para nuvens e outros detalhes de fundo
         self.has_seen_opening = False
         self._prepared = (0, 0)
+        self._ready: tuple = ()
 
         self.menu: PauseMenu | SettingsMenu | None = None
         self.menu_button = ButtonGroup()
@@ -144,6 +146,16 @@ class Game:
         names = [*(chapter.background for chapter in self.story.chapters), "doorway"]
         threading.Thread(target=self.canvas.prepare_backgrounds, args=(names,), daemon=True).start()
 
+    def _prepare_outcomes(self) -> None:
+        """Com a pergunta parada na tela, deixa prontos os dois resultados possíveis."""
+        size, chapter = self.canvas.surface.get_size(), self.flow.chapter
+        if self.flow.step is not Step.QUESTION or self.scene.time < 0.8:
+            return
+        if self._ready == (size, chapter):
+            return
+        self._ready = size, chapter
+        threading.Thread(target=OutcomeScene.prepare, args=(self, size), daemon=True).start()
+
     def _pointer(self, position: tuple[int, int]) -> tuple[float, float]:
         """O mouse vem em pontos; em telas Retina cada ponto tem mais de um pixel."""
         ratio = self.canvas.surface.get_width() / self.window.size[0]
@@ -205,6 +217,7 @@ class Game:
             self.update(delta)
             self.draw()
             self._prepare_backgrounds()
+            self._prepare_outcomes()
             self.screen.present()
 
 

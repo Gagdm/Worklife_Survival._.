@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import random
+from typing import TYPE_CHECKING
 
 import pygame
 
@@ -21,6 +22,9 @@ from worklife.scenes.base import Scene
 from worklife.scenes.office import ADINHA_HEIGHT, GROUND
 from worklife.ui import Button, balloon
 
+if TYPE_CHECKING:
+    from worklife.app import Game
+
 CONFETTI = [(255, 185, 78), (150, 222, 12), (218, 52, 23), (64, 156, 255), (175, 110, 220)]
 NEWSPRINT = (253, 248, 236)
 DUSK = (40, 34, 60)
@@ -29,10 +33,20 @@ DUSK = (40, 34, 60)
 class OutcomeScene(Scene):
     def enter(self, step: Step) -> None:
         super().enter(step)
-        flow = self.game.flow
+        self._open(self.game.flow.choice)
+
+    @classmethod
+    def prepare(cls, game: Game, size: tuple[int, int]) -> None:
+        """Desenha os dois resultados fora da tela, para o escolhido entrar sem espera."""
+        for choice in range(2):
+            scene = cls(game)
+            scene._open(choice)
+            scene.draw(Canvas(pygame.Surface(size, depth=32)))
+
+    def _open(self, choice: int) -> None:
         self.chapter = self.game.chapter
-        self.outcome = self.chapter.outcome(flow.choice)
-        self.correct = self.chapter.options[flow.choice].correct
+        self.outcome = self.chapter.outcome(choice)
+        self.correct = self.chapter.options[choice].correct
         self.accent = theme.rgb(self.chapter.accent)
         self.tint = theme.rgb(self.chapter.tint)
         self._blocks = 0

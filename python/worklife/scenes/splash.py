@@ -34,15 +34,14 @@ class FrameStrip:
         self.folder, self.last, self.size = folder, last, size
         self._frames: dict[int, Future] = {}
         self._pixels = 0
-        self._worker = ThreadPoolExecutor(max_workers=2)
+        self._worker = ThreadPoolExecutor(max_workers=1)
 
     def _load(self, index: int, pixels: int) -> tuple[pygame.Surface, pygame.Rect]:
         path = SHARED / "images" / "animations" / self.folder / f"{index:03}.webp"
-        image = pygame.image.load(path).convert(CLEAR)
-        image = pygame.transform.smoothscale(image, (pixels, pixels))
+        image = pygame.transform.smoothscale(pygame.image.load(path), (pixels, pixels))
         # Só a parte desenhada: copiar o vazio em volta também custa.
         box = image.get_bounding_rect()
-        return image.subsurface(box), box
+        return image.subsurface(box).convert(CLEAR), box
 
     def draw(self, canvas: Canvas, index: int, x: float, y: float, size: float) -> None:
         """Desenha um quadro centralizado em (x, y)."""
