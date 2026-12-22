@@ -29,7 +29,7 @@ class WalkScene(Scene):
     @property
     def _walk_time(self) -> float:
         """Janelas largas têm mais chão, então a caminhada dura um pouco mais."""
-        return min(6.4, max(4.8, 5.2 * self.game.canvas.width / 1280))
+        return min(4.2, max(3.2, 3.4 * self.game.canvas.width / 1280))
 
     @property
     def duration(self) -> float:
