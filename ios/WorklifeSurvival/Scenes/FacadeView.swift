@@ -51,9 +51,9 @@ struct FacadeView: View {
             // As nuvens seguem um relógio próprio, que não recomeça na queda.
             let clouds = reduceMotion ? 0 : Date.now.timeIntervalSince(opened)
             ZStack {
-                city(camera, time: clouds)
+                city(camera, time: time, clouds: clouds)
                 if !isFalling, time < Self.open.end { windowScene(camera, time: time) }
-                Canvas { context, _ in context.drawGarden(camera: camera, home: home, time: clouds) }
+                GardenView(camera: camera, home: home, time: clouds)
                 if isFalling {
                     title(camera, sign: sign, time: Self.readyAt)
                         .opacity(1 - Motion.progress(time, from: Self.slip, lasting: 0.35))
@@ -62,9 +62,7 @@ struct FacadeView: View {
                     title(camera, sign: sign, time: time)
                     adinha(camera, time: time)
                     if time >= Self.open.end {
-                        Canvas { context, _ in context.drawLeaves(home: home, time: clouds) }
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                        DriftingLeavesView(home: home, time: clouds)
                     }
                     settingsButton(time: time)
                 }
@@ -120,15 +118,22 @@ struct FacadeView: View {
 
     // MARK: - Cidade
 
-    /// Embaixo fica a cidade da tela inicial, já pronta, onde só as nuvens se movem.
-    /// Enquanto a câmera anda, outra cidade é desenhada por cima.
+    /// Com a câmera parada, a cidade da tela inicial está pronta e só as nuvens se movem.
+    /// Enquanto a câmera anda, entra a outra, com uma peça por camada.
     @ViewBuilder
-    private func city(_ camera: Camera, time: Double) -> some View {
-        StillCityView(part: .sky, home: home).equatable()
+    private func city(_ camera: Camera, time: Double, clouds: Double) -> some View {
         let isStill = abs(camera.zoom / home.zoom - 1) < 1e-6
-        if isStill { Canvas { context, _ in context.drawPart(.clouds, home: home, time: time) } }
-        StillCityView(part: .buildings, home: home).equatable()
-        if !isStill { Canvas { context, _ in context.drawCity(camera: camera, home: home, time: time) } }
+        // Entra antes de ser vista, para já estar desenhada quando a câmera andar.
+        if isFalling || time < Self.open.end {
+            BackdropCityView(camera: camera, home: home, time: clouds)
+        }
+        Group {
+            StillCityView(part: .sky, home: home).equatable()
+            CloudsView(home: home, view: home, time: clouds)
+            StillCityView(part: .buildings, home: home).equatable()
+        }
+        .opacity(isStill ? 1 : 0)
+        if !isStill { BuildingView(camera: camera).equatable() }
     }
 
     // MARK: - Janela
@@ -191,17 +196,11 @@ struct FacadeView: View {
             // Se ele encolher para não encostar no botão, continua no meio da faixa que ocuparia.
             let top = camera.point(0, 26).y + (118 * home.zoom - sign.size) / 2
             let baseline = top - (1 - Motion.spring(show)) * 90 * home.zoom + sign.size * 0.97
-            Canvas { context, _ in
-                sign.draw(
-                    in: context, x: camera.point(Self.axis, 0).x, baseline: baseline,
-                    color: Theme.paper, ink: Theme.titleInk
-                )
-            }
-            .compositingGroup()
+            SignView(
+                sign: sign, x: camera.point(Self.axis, 0).x, baseline: baseline,
+                color: Theme.paper, ink: Theme.titleInk, label: game.story.title
+            )
             .opacity(min(1, show * 2))
-            .accessibilityElement()
-            .accessibilityLabel(game.story.title)
-            .accessibilityAddTraits(.isHeader)
             startButton(camera, time: time)
         }
     }

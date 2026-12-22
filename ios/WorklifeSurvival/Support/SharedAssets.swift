@@ -26,7 +26,11 @@ enum SharedAssets {
         Task.detached(priority: .userInitiated) {
             _ = Scenery.shared
             for name in ["walkBody", "walkCrown", "walkArm", "normal", "happy", "cheer"] {
-                _ = uiImage("adinha/\(name)")
+                // Todos os tamanhos, porque ela muda de escala durante o zoom.
+                for level in [1, 2, 4, 8] { _ = reduced("adinha/\(name)", level: level) }
+            }
+            for name in ["adinha/fallFrame1", "adinha/fallFrame2", "animations/apple/057"] {
+                for level in [1, 2, 4] { _ = reduced(name, level: level) }
             }
         }
     }
@@ -77,16 +81,20 @@ enum SharedAssets {
         let pixels = original.size.height * original.scale
         var level = 1
         while level < 8, pixels / CGFloat(level * 2) >= height * 3 { level *= 2 }
-        guard level > 1 else { return Image(uiImage: original) }
+        return Image(uiImage: reduced(name, level: level))
+    }
 
+    private static func reduced(_ name: String, level: Int) -> UIImage {
+        let original = uiImage(name)
+        guard level > 1 else { return original }
         let key = "\(name)@\(level)" as NSString
-        if let cached = cache.object(forKey: key) { return Image(uiImage: cached) }
+        if let cached = cache.object(forKey: key) { return cached }
         let size = CGSize(
             width: original.size.width / CGFloat(level), height: original.size.height / CGFloat(level)
         )
         let reduced = original.preparingThumbnail(of: size) ?? original
         cache.setObject(reduced, forKey: key)
-        return Image(uiImage: reduced)
+        return reduced
     }
 
     static func uiImage(_ name: String) -> UIImage {

@@ -33,26 +33,30 @@ struct StudioSplashView: View {
 
     var body: some View {
         let studio = game.story.studio
-        let before = studio.before.map { Sign(String($0), size: Self.letterSize) }
-        let after = studio.after.map { Sign(String($0), size: Self.letterSize) }
+        let before = studio.before.map { Sign(String($0), size: Self.letterSize * stage.unit) }
+        let after = studio.after.map { Sign(String($0), size: Self.letterSize * stage.unit) }
 
         SceneTimeline(clock: clock) { time in
-            Canvas { context, size in
+            let unit = stage.unit
+            let area = CGSize(width: stage.size.width / unit, height: stage.size.height / unit)
+            let horizon = area.height * 0.68
+            Canvas { context, _ in
                 // Medidas para uma tela de 1280 × 800, iguais às da versão Python.
-                context.scaleBy(x: stage.unit, y: stage.unit)
-                let area = CGSize(width: size.width / stage.unit, height: size.height / stage.unit)
-                let horizon = area.height * 0.68
+                context.scaleBy(x: unit, y: unit)
                 let sky = Motion.easeOut(Motion.progress(time, from: 0, lasting: 0.35))
                 context.fill(Path(CGRect(origin: .zero, size: area)), with: .color(Self.sky.opacity(sky)))
                 drawRainbow(in: context, area: area, horizon: horizon, time: time)
                 drawSea(in: context, area: area, horizon: horizon, time: time)
-                drawName(in: context, before: before, after: after, area: area, horizon: horizon, time: time)
+            }
+            .overlay { name(before: before, after: after, area: area, horizon: horizon, time: time) }
+            .overlay {
                 let closing = Motion.progress(time, from: Self.close, lasting: Self.end - Self.close - 0.05)
                 if closing > 0 {
-                    let radius = Motion.easeIn(closing) * hypot(area.width, area.height)
-                    context.fill(
-                        circle(CGPoint(x: area.width / 2, y: horizon - 60), radius), with: .color(.white)
-                    )
+                    let radius = Motion.easeIn(closing) * hypot(area.width, area.height) * unit
+                    Circle()
+                        .fill(.white)
+                        .frame(width: radius * 2, height: radius * 2)
+                        .position(x: stage.size.width / 2, y: (horizon - 60) * unit)
                 }
             }
             .at(Self.drop - 0.05, time: time) { game.audio.play(.land) }
@@ -119,50 +123,58 @@ struct StudioSplashView: View {
         3.5 * (1 + sin(time * 2.4 - Double(index) * 0.8))
     }
 
-    private func drawName(
-        in context: GraphicsContext, before: [Sign], after: [Sign],
-        area: CGSize, horizon: CGFloat, time: Double
-    ) {
-        let middle = area.width / 2
+    /// O nome em peças prontas, que só mudam de lugar a cada quadro.
+    private func name(
+        before: [Sign], after: [Sign], area: CGSize, horizon: CGFloat, time: Double
+    ) -> some View {
+        let unit = stage.unit
         let signs: [Sign?] = before + [nil] + after
-        func width(_ sign: Sign?) -> CGFloat { sign.map { $0.width + 15 } ?? Self.appleSlot }
-
+        let widths = signs.map { $0.map { $0.width / unit + 15 } ?? Self.appleSlot }
+        let left = area.width / 2 - widths.reduce(0, +) / 2
         // O contorno também fica acima da linha do mar: nada do nome entra na água.
         let rest = horizon - Self.letterSize * 0.145
-        var x = middle - signs.reduce(0) { $0 + width($1) } / 2
-        var slot = middle
-        for (index, sign) in signs.enumerated() {
-            defer { x += width(sign) }
-            guard let sign else {
-                slot = x + Self.appleSlot / 2 - 2
-                continue
+        return ZStack {
+            ForEach(signs.indices, id: \.self) { index in
+                let begin = Self.merge + 0.12 + abs(Double(index - before.count)) * 0.075
+                let fall = Motion.progress(time, from: begin, lasting: 0.6)
+                if let sign = signs[index], fall > 0 {
+                    let height = (1 - Motion.bounce(fall)) * horizon + Self.hover(index, time: time) * fall
+                    let x = left + widths[..<index].reduce(0, +) + widths[index] / 2
+                    SignView(
+                        sign: sign, x: x * unit, baseline: (rest - height) * unit,
+                        color: .white, ink: Theme.ink
+                    )
+                }
             }
-            let begin = Self.merge + 0.12 + abs(Double(index - before.count)) * 0.075
-            let fall = Motion.progress(time, from: begin, lasting: 0.6)
-            guard fall > 0 else { continue }
-            let height = (1 - Motion.bounce(fall)) * horizon + Self.hover(index, time: time) * fall
-            let baseline = rest - height
-            sign.draw(in: context, x: x + width(sign) / 2, baseline: baseline, color: .white, ink: Theme.ink)
+            appleView(
+                slot: left + widths[..<before.count].reduce(0, +) + Self.appleSlot / 2 - 2,
+                index: before.count, area: area, horizon: horizon, time: time
+            )
         }
+    }
 
+    private func appleView(
+        slot: CGFloat, index: Int, area: CGSize, horizon: CGFloat, time: Double
+    ) -> some View {
         let merge = Motion.easeInOut(Motion.progress(time, from: Self.merge, lasting: 0.55))
         let fall = Motion.easeIn(Motion.progress(time, from: 0, lasting: Self.drop))
         let box = Motion.lerp(400, 160, merge)
         let frame = Int(max(0, time - Self.drop) * 30 * 1.25)
         // Depois que o nome se forma, ela flutua no mesmo ritmo das letras vizinhas.
         let floating = Motion.progress(time, from: Self.merge + 0.4, lasting: 0.6)
-        let hover = Self.hover(before.count, time: time) * floating
         // A maçã termina a 43,6% do centro do quadro, e encosta na linha do mar.
-        let float = horizon - box * 0.436 - hover
-        let center = CGPoint(
-            x: Motion.lerp(middle, slot, merge), y: Motion.lerp(-260, float, fall)
-        )
+        let float = horizon - box * 0.436 - Self.hover(index, time: time) * floating
         let picture = frame < Self.lastFrame
             ? apple.image(frame)
             : SharedAssets.image("animations/apple/057", height: box * stage.unit)
-        context.draw(
-            picture, in: CGRect(x: center.x - box / 2, y: center.y - box / 2, width: box, height: box)
-        )
+        return picture
+            .resizable()
+            .interpolation(.high)
+            .frame(width: box * stage.unit, height: box * stage.unit)
+            .position(
+                x: Motion.lerp(area.width / 2, slot, merge) * stage.unit,
+                y: Motion.lerp(-260, float, fall) * stage.unit
+            )
     }
 }
 

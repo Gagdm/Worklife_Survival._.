@@ -30,7 +30,7 @@ enum Lettering {
 }
 
 /// Letreiro pronto para ser desenhado em um `Canvas`.
-struct Sign {
+struct Sign: Equatable {
     let size: CGFloat
     let width: CGFloat
     private let path: Path
@@ -39,6 +39,9 @@ struct Sign {
         self.size = size
         (path, width) = Lettering.outline(text, size: size)
     }
+
+    /// O desenho depende só do texto e do tamanho, e a largura resume os dois.
+    static func == (a: Sign, b: Sign) -> Bool { a.size == b.size && a.width == b.width }
 
     /// Maior letreiro que cabe em `limit`, contando o contorno, sem passar de `size`.
     init(_ text: String, size: CGFloat, fitting limit: CGFloat) {
@@ -57,5 +60,45 @@ struct Sign {
             context.stroke(shape, with: .color(ink), style: stroke)
         }
         context.fill(path, with: .color(color))
+    }
+}
+
+/// Letreiro como peça pronta: o desenho é feito uma vez e depois só muda de lugar.
+struct SignView: View {
+    let sign: Sign
+    let x: CGFloat
+    let baseline: CGFloat
+    let color: Color
+    let ink: Color
+    /// Texto lido pelo VoiceOver. Vazio quando a cena já tem a própria descrição.
+    var label = ""
+
+    var body: some View {
+        let height = sign.size * 1.6
+        Drawing(sign: sign, color: color, ink: ink)
+            .equatable()
+            .frame(width: sign.width + sign.size * 0.4, height: height)
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHidden(label.isEmpty)
+            .position(x: x, y: baseline - height * Drawing.line + height / 2)
+    }
+
+    private struct Drawing: View, Equatable {
+        /// Altura da linha de base dentro da peça.
+        static let line = 0.72
+
+        let sign: Sign
+        let color: Color
+        let ink: Color
+
+        var body: some View {
+            Canvas { context, area in
+                sign.draw(
+                    in: context, x: area.width / 2, baseline: area.height * Self.line, color: color, ink: ink
+                )
+            }
+        }
     }
 }
