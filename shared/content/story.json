@@ -216,6 +216,11 @@
     "headline": "Todos os conhecimentos de Adinha vieram da trilha de inovação da Apple Developer Academy!",
     "body": ["Já os erros foram por conta própria ;)"]
   },
+  "team": [
+    "Bianca Duarte De Moraes Guerra",
+    "Gabriel Alves Gadelha de Melo",
+    "Laryssa Beatrys de Souza Barros"
+  ],
   "ui": {
     "start": "Start",
     "continue": "Continuar",
@@ -228,6 +233,9 @@
     "mute": "Mudo",
     "unmute": "Com som",
     "skip": "Toque para pular",
-    "score": "Acertos"
+    "score": "Acertos",
+    "settings": "Configurações",
+    "credits": "Créditos",
+    "close": "Fechar"
   }
 }

@@ -9,6 +9,8 @@ final class GameModel {
     let audio = AudioPlayer()
     private(set) var flow: GameFlow
     private(set) var isPaused = false
+    /// Configurações da tela inicial. O jogo só para no menu de pausa.
+    private(set) var showsSettings = false
     /// Quem já viu a abertura na janela vai direto para o título.
     var hasSeenOpening = false
 
@@ -44,6 +46,11 @@ final class GameModel {
     func setPaused(_ paused: Bool) {
         guard flow.canPause || !paused else { return }
         withAnimation(.easeOut(duration: 0.2)) { isPaused = paused }
+    }
+
+    func setSettings(shown: Bool) {
+        guard flow.step == .title || !shown else { return }
+        withAnimation(.easeOut(duration: 0.2)) { showsSettings = shown }
     }
 
     private func change(_ update: (inout GameFlow) -> Void) {

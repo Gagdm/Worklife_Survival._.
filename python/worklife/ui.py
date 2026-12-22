@@ -37,6 +37,26 @@ def icon(canvas: Canvas, name: str, x: float, y: float, size: float, color: tupl
         canvas.polygon(
             around(x, y + h * 0.06, [(0.1, -0.62), (0.94, -1.02), (0.98, -0.1)], h), color
         )
+    elif name == "settings":
+        # Engrenagem de oito dentes: um anel com barras em volta.
+        tooth = [(0.5, -0.2), (0.98, -0.15), (0.98, 0.15), (0.5, 0.2)]
+        for step in range(8):
+            canvas.polygon(around(x, y, tooth, h, step * 45), color)
+        turn = [math.tau * step / 40 for step in range(41)]
+        outer = [(math.cos(a) * 0.76, math.sin(a) * 0.76) for a in turn]
+        inner = [(math.cos(a) * 0.34, math.sin(a) * 0.34) for a in reversed(turn)]
+        canvas.polygon(around(x, y, outer + inner, h), color)
+    elif name == "people":
+        for side, scale in ((-1, 0.8), (1, 0.8), (0, 1)):
+            cx, top = x + side * h * 0.62, y - h * (0.42 if side else 0.5)
+            line = 0 if side else h * 0.12
+            for grow, tone in ((line, theme.AMBER), (0, color)):
+                if line or not grow:
+                    _person(canvas, cx, top, h * scale, tone, grow)
+    elif name == "close":
+        stroke = [(-0.85, -0.17), (0.85, -0.17), (0.85, 0.17), (-0.85, 0.17)]
+        for turn in (45, -45):
+            canvas.polygon(around(x, y, stroke, h, turn), color)
     elif name in {"sound", "muted"}:
         speaker = [(-0.95, -0.3), (-0.55, -0.3), (-0.05, -0.78), (-0.05, 0.78), (-0.55, 0.3)]
         canvas.polygon(around(x, y, [*speaker, (-0.95, 0.3)], h), color)
@@ -48,6 +68,18 @@ def icon(canvas: Canvas, name: str, x: float, y: float, size: float, color: tupl
             stroke = [(-0.4, -0.1), (0.4, -0.1), (0.4, 0.1), (-0.4, 0.1)]
             for turn in (45, -45):
                 canvas.polygon(around(x + h * 0.55, y, stroke, h, turn), color)
+
+
+def _person(canvas: Canvas, x: float, y: float, h: float, color: tuple, grow: float) -> None:
+    """Cabeça e ombros. `grow` engorda a forma, para servir de contorno."""
+    canvas.circle(x, y, h * 0.3 + grow, color)
+    top, half = y + h * 0.38 - grow, h * 0.5 + grow
+    body = [(x + half * math.cos(a), top + half - half * math.sin(a)) for a in _HALF_TURN]
+    bottom = y + h * 1.12 + grow
+    canvas.polygon([*body, (x - half, bottom), (x + half, bottom)], color)
+
+
+_HALF_TURN = [math.pi * step / 20 for step in range(21)]
 
 
 def plate(

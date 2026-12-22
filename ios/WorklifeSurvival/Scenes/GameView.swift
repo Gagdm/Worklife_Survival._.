@@ -8,6 +8,9 @@ struct GameView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
 
+    /// Há um menu por cima da cena.
+    private var isCovered: Bool { game.isPaused || game.showsSettings }
+
     var body: some View {
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
@@ -22,17 +25,20 @@ struct GameView: View {
                 scene(stage)
                     .frame(width: stage.size.width, height: stage.size.height)
                     .clipped()
-                    .disabled(game.isPaused)
-                    .allowsHitTesting(!game.isPaused)
-                    .accessibilityHidden(game.isPaused)
+                    .disabled(isCovered)
+                    .allowsHitTesting(!isCovered)
+                    .accessibilityHidden(isCovered)
                 if game.flow.canPause { controls(stage) }
                 if game.isPaused { PauseMenuView().transition(.opacity) }
+                if game.showsSettings { SettingsView().transition(.opacity) }
             }
             .frame(width: stage.size.width, height: stage.size.height)
             .environment(\.interfaceScale, stage.interface)
             .coordinateSpace(.named(Self.space))
             .ignoresSafeArea()
-            .task(id: stage.size) {
+            // Só depois da abertura, para não disputar com ela.
+            .task(id: game.hasSeenOpening ? stage.size : nil) {
+                guard game.hasSeenOpening else { return }
                 await SharedAssets.prepareBackdrops(
                     game.story.chapters.map(\.background) + ["doorway"],
                     size: Backdrop.size(on: stage.size, scale: displayScale), scale: displayScale

@@ -64,6 +64,7 @@ class Story:
     endings: tuple[Message, ...]  # um para cada quantidade de acertos
     credits: Message
     credits_with_mistakes: Message
+    team: tuple[str, ...]  # quem fez o jogo, na tela de créditos
     ui: dict[str, str]
 
 
@@ -104,5 +105,6 @@ def load_story(path: Path = SHARED / "content" / "story.json") -> Story:
         endings=tuple(_message(ending) for ending in data["endings"]),
         credits=_message(data["credits"]),
         credits_with_mistakes=_message(data["creditsWithMistakes"]),
+        team=tuple(data["team"]),
         ui=data["ui"],
     )

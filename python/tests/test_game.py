@@ -87,7 +87,7 @@ def test_keyboard_answers_the_question(game):
         game.advance()
     run(game, 0.2)
     game.handle(pygame.Event(pygame.KEYDOWN, key=pygame.K_b))
-    assert (game.flow.step, game.flow.choice) == (Step.OUTCOME, 1)
+    assert (game.flow.step, game.flow.choice) == (Step.OUTCOME, game.flow.order[1])
 
 
 @pytest.mark.parametrize("score", range(5))
@@ -117,3 +117,20 @@ def test_lines_are_balanced_without_loose_words() -> None:
     assert " ".join(lines) == text
     assert lines[-1].endswith("o público amou.")
     assert not any(line.endswith(" e") for line in lines)
+
+
+def test_settings_show_the_credits():
+    pygame.init()
+    game = Game((1280, 800))
+    while game.flow.step is not Step.TITLE:
+        game.advance()
+    game.open_settings()
+    game.draw()
+    game.menu.controls.buttons[2].action()
+    game.draw()
+    assert game.menu.credits
+    game.menu.controls.buttons[0].action()
+    game.draw()
+    assert not game.menu.credits
+    game.menu.controls.buttons[0].action()
+    assert (game.menu, game.flow.step) == (None, Step.FALL)

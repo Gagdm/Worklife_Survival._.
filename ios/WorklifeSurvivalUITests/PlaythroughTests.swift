@@ -17,6 +17,13 @@ final class PlaythroughTests: XCTestCase {
         let start = app.buttons["Start"]
         XCTAssertTrue(start.waitForExistence(timeout: 25))
         capture("titulo", after: 1.5)
+        app.buttons["Configurações"].tap()
+        XCTAssertTrue(app.buttons["Créditos"].waitForExistence(timeout: 5))
+        capture("configuracoes", after: 0.5)
+        app.buttons["Créditos"].tap()
+        XCTAssertTrue(app.staticTexts["Bianca Duarte De Moraes Guerra"].waitForExistence(timeout: 5))
+        capture("creditos-equipe", after: 0.5)
+        app.buttons["Fechar"].tap()
         start.tap()
         for _ in 1...3 { capture("queda", after: 0.3) }
 

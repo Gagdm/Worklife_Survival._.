@@ -87,6 +87,9 @@ struct Story: Decodable {
         let unmute: String
         let skip: String
         let score: String
+        let settings: String
+        let credits: String
+        let close: String
     }
 
     let title: String
@@ -99,6 +102,7 @@ struct Story: Decodable {
     let endings: [Ending] // um para cada quantidade de acertos
     let credits: Message
     let creditsWithMistakes: Message
+    let team: [String] // quem fez o jogo, na tela de créditos
     let ui: Labels
 
     static func load() throws -> Story {
