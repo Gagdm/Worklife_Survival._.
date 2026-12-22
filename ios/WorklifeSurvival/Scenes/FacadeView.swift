@@ -10,6 +10,7 @@ struct FacadeView: View {
     private static let window = CGRect(x: 684.5, y: 520.5, width: 144, height: 160)
     private static let floor = window.maxY + 46
     private static let ledge = CGPoint(x: axis, y: 433) // o palco do letreiro
+    private static let signFace = CGRect(x: 494, y: 257, width: 524, height: 174) // a parte creme do letreiro
     private static let start = CGRect(x: axis - 158, y: 468, width: 316, height: 112)
     private static let adinhaHeight = 154.0
     private static let walkFrom = window.minX - 92
@@ -57,9 +58,12 @@ struct FacadeView: View {
                 if isFalling {
                     title(camera, sign: sign, time: Self.readyAt)
                         .opacity(1 - Motion.progress(time, from: Self.slip, lasting: 0.35))
+                    // Apaga antes de a câmera descer com ela.
+                    signLight.opacity(1 - Motion.progress(time, from: Self.slip - 0.3, lasting: 0.3))
                     fall(camera, time: time)
                 } else {
                     title(camera, sign: sign, time: time)
+                    signLight.opacity(Motion.progress(time, from: Self.open.end, lasting: 0.4))
                     adinha(camera, time: time)
                     if time >= Self.open.end {
                         DriftingLeavesView(home: home, time: clouds)
@@ -166,6 +170,19 @@ struct FacadeView: View {
     }
 
     // MARK: - Tela inicial
+
+    /// O letreiro acende em volta dela: claro no meio e âmbar perto das lâmpadas.
+    private var signLight: some View {
+        let place = home.rect(Self.signFace)
+        let height = Self.adinhaHeight * home.zoom
+        let feet = home.point(Self.ledge.x, Self.ledge.y)
+        return LightView(
+            center: CGPoint(x: feet.x - place.minX, y: place.height - height * 0.5),
+            radius: height * 0.86, size: place.size, glow: 0.85, shade: 0.5, tone: Color(190, 98, 22)
+        )
+        .equatable()
+        .position(x: place.midX, y: place.midY)
+    }
 
     @ViewBuilder
     private func adinha(_ camera: Camera, time: Double) -> some View {

@@ -22,6 +22,7 @@ struct OfficeView: View {
             let show = Motion.easeOut(Motion.progress(time, from: balloonAt, lasting: 0.35))
             ZStack {
                 Backdrop(name: game.chapter.background, stage: stage)
+                LightView(feet: feet, stage: stage).equatable()
                 if !isArriving { calendar(time: time) }
                 if isArriving, time < balloonAt + 0.4 {
                     arrival(time: time)

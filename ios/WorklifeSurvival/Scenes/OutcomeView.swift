@@ -18,6 +18,10 @@ struct OutcomeView: View {
 
     private var split: CGFloat { max(stage.size.width * 0.41, stage.insets.leading + 250) }
 
+    /// O centro desconta a área da câmera do iPhone, que fica à esquerda.
+    private var leading: CGFloat { stage.insets.leading * 0.6 }
+    private var feet: CGPoint { CGPoint(x: (split + leading) / 2, y: stage.ground) }
+
     var body: some View {
         ZStack {
             if let chapter {
@@ -30,6 +34,7 @@ struct OutcomeView: View {
                 Theme.dusk.opacity(isCorrect || !isVisible ? 0 : 0.34)
                     .animation(.easeOut(duration: 0.5), value: isVisible)
                     .accessibilityHidden(true)
+                LightView(feet: feet, stage: stage, glow: isCorrect ? 0.62 : 0.3).equatable()
                 HStack(spacing: 0) {
                     reaction(outcome, isCorrect: isCorrect)
                         .frame(width: split)
@@ -55,9 +60,6 @@ struct OutcomeView: View {
 
     private func reaction(_ outcome: Story.Outcome, isCorrect: Bool) -> some View {
         let height = stage.adinhaHeight
-        // O centro desconta a área da câmera do iPhone, que fica à esquerda.
-        let leading = stage.insets.leading * 0.6
-        let feet = CGPoint(x: (split + leading) / 2, y: stage.ground)
         let mouth = CGPoint(x: feet.x + 6 * scale, y: feet.y - height - 4 * scale)
         let width = split - leading - 60 * scale
         let bottom = mouth.y - 32 * scale

@@ -33,6 +33,7 @@ struct WalkView: View {
                 RoomsView(rooms: rooms, stage: stage)
                     .equatable()
                     .offset(x: isLeaving ? 0 : -(step.distance * displayScale).rounded() / displayScale)
+                LightView(feet: feet, stage: stage).equatable()
                 AdinhaShadow(feet: feet, height: stage.adinhaHeight)
                 if time >= Self.start, time < Self.start + walk {
                     WalkingAdinhaView(feet: feet, height: stage.adinhaHeight, step: step)
