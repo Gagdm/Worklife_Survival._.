@@ -119,25 +119,34 @@ struct SceneryTests {
     }
 
 
-    @Test func optionsChangePlaces() {
-        // Em cada partida, metade dos meses aparece com a ordem do roteiro invertida.
-        var orders: Set<[Bool]> = []
-        for _ in 0..<60 {
-            var flow = GameFlow(chapterCount: 4)
-            var swapped: [Bool] = []
-            while flow.step != .leave {
-                if flow.step == .question {
-                    #expect(flow.order.sorted() == [0, 1])
-                    swapped.append(flow.order == [1, 0])
-                    flow.choose(0)
-                } else {
-                    flow.advance()
-                }
+    /// Joga uma partida e diz em quais meses a ordem do roteiro apareceu invertida.
+    private func play(_ flow: inout GameFlow) -> [Bool] {
+        var swapped: [Bool] = []
+        while flow.step != .leave {
+            if flow.step == .question {
+                #expect(flow.order.sorted() == [0, 1])
+                swapped.append(flow.order == [1, 0])
+                flow.choose(0)
+            } else {
+                flow.advance()
             }
-            #expect(swapped.filter(\.self).count == 2)
-            orders.insert(swapped)
         }
-        #expect(orders.count > 1)
+        return swapped
+    }
+
+    @Test func everyOptionOrderCanHappen() {
+        // São 16 sequências em quatro meses, e nenhuma se repete na partida seguinte.
+        var flow = GameFlow(chapterCount: 4)
+        var seen: Set<[Bool]> = []
+        var previous: [Bool] = []
+        for _ in 0..<1000 {
+            let current = play(&flow)
+            #expect(current != previous)
+            seen.insert(current)
+            previous = current
+            flow.restart()
+        }
+        #expect(seen.count == 16)
     }
 
     /// Aparelhos deitados, do iPhone SE ao iPad de 13 polegadas, com a área segura de cada um.

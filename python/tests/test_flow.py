@@ -1,3 +1,6 @@
+import random
+from collections import Counter
+
 from worklife.flow import GameFlow, Step
 
 
@@ -73,18 +76,32 @@ def test_remembers_every_choice():
     assert flow.choices == [1, 0, 0, 1]
 
 
-def test_options_change_places():
-    """Em cada partida, metade dos meses aparece com a ordem do roteiro invertida."""
-    seen = set()
-    for _ in range(60):
-        flow, orders = GameFlow(4), []
-        while flow.step is not Step.LEAVE:
-            if flow.step is Step.QUESTION:
-                assert sorted(flow.order) == [0, 1]
-                orders.append(flow.order)
-                flow.choose(0)
-            else:
-                flow.advance()
-        assert orders.count((1, 0)) == 2
-        seen.add(tuple(orders))
-    assert len(seen) > 1
+def play(flow):
+    """Joga uma partida e diz em quais meses a ordem do roteiro apareceu invertida."""
+    swapped = []
+    while flow.step is not Step.LEAVE:
+        if flow.step is Step.QUESTION:
+            assert sorted(flow.order) == [0, 1]
+            swapped.append(flow.order == (1, 0))
+            flow.choose(0)
+        else:
+            flow.advance()
+    return tuple(swapped)
+
+
+def test_every_option_order_can_happen():
+    """São 16 sequências em quatro meses. Todas aparecem, com a mesma frequência."""
+    random.seed(7)
+    seen = Counter(play(GameFlow(4)) for _ in range(3200))
+    assert len(seen) == 16
+    assert min(seen.values()) > 140 and max(seen.values()) < 260
+
+
+def test_next_game_never_repeats_the_order():
+    flow = GameFlow(4)
+    previous = play(flow)
+    for _ in range(200):
+        flow.restart()
+        current = play(flow)
+        assert current != previous
+        previous = current

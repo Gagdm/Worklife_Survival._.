@@ -21,15 +21,20 @@ struct GameFlow: Equatable {
 
     init(chapterCount: Int) {
         self.chapterCount = chapterCount
-        swapped = Self.shuffle(chapterCount)
+        swapped = Self.shuffle(chapterCount, after: [])
     }
 
     /// Ordem das alternativas na tela: qual delas é a A e qual é a B.
     var order: [Int] { swapped[chapter] ? [1, 0] : [0, 1] }
 
-    /// Sorteia as posições da partida: metade dos meses fica invertida.
-    private static func shuffle(_ count: Int) -> [Bool] {
-        (0..<count).map { $0.isMultiple(of: 2) }.shuffled()
+    /// Cada mês tem o seu cara ou coroa, então um não dá pista do outro.
+    /// Só não vale repetir a sequência da partida anterior.
+    private static func shuffle(_ count: Int, after previous: [Bool]) -> [Bool] {
+        var swapped = previous
+        while swapped == previous {
+            swapped = (0..<count).map { _ in Bool.random() }
+        }
+        return swapped
     }
 
     var canPause: Bool {
@@ -70,6 +75,6 @@ struct GameFlow: Equatable {
         step = .title
         chapter = 0
         choices = []
-        swapped = Self.shuffle(chapterCount)
+        swapped = Self.shuffle(chapterCount, after: swapped)
     }
 }

@@ -44,6 +44,7 @@ class GameFlow:
         self.step = Step.STUDIO
         self.chapter = 0
         self.choices: list[int] = []
+        self._swapped: list[bool] = []
         self._shuffle()
 
     @property
@@ -57,9 +58,13 @@ class GameFlow:
         return (1, 0) if self._swapped[self.chapter] else (0, 1)
 
     def _shuffle(self) -> None:
-        """Sorteia as posições da partida: em metade dos meses, a ordem do roteiro se inverte."""
-        self._swapped = [index % 2 == 0 for index in range(self.chapter_count)]
-        random.shuffle(self._swapped)
+        """Cada mês tem o seu cara ou coroa, então um não dá pista do outro.
+
+        Só não vale repetir a sequência da partida anterior.
+        """
+        previous = self._swapped
+        while self._swapped == previous:
+            self._swapped = [random.random() < 0.5 for _ in range(self.chapter_count)]
 
     @property
     def can_pause(self) -> bool:
