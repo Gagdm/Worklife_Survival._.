@@ -9,13 +9,18 @@ from worklife.paths import SHARED
 EFFECTS = ("tap", "correct", "wrong", "fall", "land")
 MUSIC_VOLUME = 0.35
 
+# Amostras preparadas de cada vez, uns 46 ms de som. Quando um efeito termina, o
+# pygame espera o Python ficar livre antes de seguir com a música. Com o padrão
+# de 512 (12 ms), qualquer quadro mais demorado deixava um buraco, ouvido como chiado.
+BUFFER = 2048
+
 
 class Audio:
     def __init__(self) -> None:
         self.muted = False
         self.effects: dict[str, pygame.mixer.Sound] = {}
         try:
-            pygame.mixer.init()
+            pygame.mixer.init(buffer=BUFFER)
         except pygame.error:
             return
         folder = SHARED / "audio"
