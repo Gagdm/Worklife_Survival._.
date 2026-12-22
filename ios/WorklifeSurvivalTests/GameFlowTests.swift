@@ -43,6 +43,16 @@ struct GameFlowTests {
         flow.advance()
         #expect(flow.step == .title)
         #expect(flow.chapter == 0)
+        #expect(flow.choices.isEmpty)
+    }
+
+    @Test func remembersEveryChoice() {
+        var flow = GameFlow(chapterCount: 4)
+        for option in [1, 0, 0, 1] {
+            while flow.step != .question { flow.advance() }
+            flow.choose(option)
+        }
+        #expect(flow.choices == [1, 0, 0, 1])
     }
 }
 
@@ -54,6 +64,15 @@ struct StoryTests {
             #expect(chapter.options.count == 2)
             #expect(chapter.options.filter(\.correct).count == 1)
             let image = SharedAssets.url("images/backgrounds/\(chapter.background).webp")
+            #expect((try? image.checkResourceIsReachable()) == true)
+        }
+    }
+
+    @Test func hasAnEndingForEveryScore() throws {
+        let story = try Story.load()
+        #expect(story.endings.map(\.reaction) == [.dizzy, .awkward, .shrug, .proud, .party])
+        for pose in ["cheer", "awkward", "shrug", "dizzy"] {
+            let image = SharedAssets.url("images/adinha/\(pose).webp")
             #expect((try? image.checkResourceIsReachable()) == true)
         }
     }
@@ -83,7 +102,22 @@ struct WalkTests {
     }
 }
 
+struct EyelidTests {
+    /// Fecha e abre aos poucos: nenhum quadro salta mais que um terço do caminho.
+    @Test func blinkIsGradual() {
+        let frames = (0..<660).map { Eyelid.blink(at: Double($0) / 60) }
+        #expect(frames.max() == 1)
+        #expect(zip(frames, frames.dropFirst()).allSatisfy { abs($0 - $1) < 0.34 })
+    }
+}
+
 struct SceneryTests {
+    @Test func fruitIsBundled() {
+        #expect(!Fruit.shared.sprout.leaf.path.isEmpty)
+        #expect(Fruit.shared.apple.marks.count == 2)
+    }
+
+
     @Test func cityHasLayersFromFarToNear() {
         let depths = Scenery.shared.city.map(\.depth)
         #expect(depths.count > 5)

@@ -62,3 +62,12 @@ def test_replay_skips_the_splash_screens():
     play_until(flow, Step.CREDITS)
     flow.advance()
     assert (flow.step, flow.chapter, flow.choice) == (Step.TITLE, 0, None)
+    assert flow.choices == []
+
+
+def test_remembers_every_choice():
+    flow = GameFlow(4)
+    for option in (1, 0, 0, 1):
+        play_until(flow, Step.QUESTION)
+        flow.choose(option)
+    assert flow.choices == [1, 0, 0, 1]

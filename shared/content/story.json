@@ -172,16 +172,49 @@
       }
     }
   ],
-  "ending": {
-    "eyebrow": "Fim da jornada",
-    "headline": "O projeto foi um sucesso!",
-    "body": [
-      "Adinha aprendeu que, no mercado de trabalho, às vezes as decisões parecem bobas ou fáceis, mas cada escolha tem consequências reais e traz um aprendizado importante para ser replicado."
-    ]
-  },
+  "endings": [
+    {
+      "reaction": "dizzy",
+      "eyebrow": "Fim da jornada",
+      "headline": "Nenhum acerto!",
+      "body": ["A Nokia mandou um abraço e uma vaga de emprego."]
+    },
+    {
+      "reaction": "awkward",
+      "eyebrow": "Fim da jornada",
+      "headline": "1 acerto!",
+      "body": ["O projeto não foi um sucesso, mas já rende um ótimo estudo de caso."]
+    },
+    {
+      "reaction": "shrug",
+      "eyebrow": "Fim da jornada",
+      "headline": "2 acertos!",
+      "body": ["Metade estratégia, metade fé. Tem empresa grande que opera assim até hoje."]
+    },
+    {
+      "reaction": "proud",
+      "eyebrow": "Fim da jornada",
+      "headline": "3 acertos!",
+      "body": [
+        "Foi quase perfeito. E aquele único erro? No relatório, vai aparecer como “aprendizado”."
+      ]
+    },
+    {
+      "reaction": "party",
+      "eyebrow": "Fim da jornada",
+      "headline": "O projeto foi um sucesso!",
+      "body": [
+        "Adinha aprendeu que, no mercado de trabalho, às vezes as decisões parecem bobas ou fáceis, mas cada escolha tem consequências reais e traz um aprendizado importante para ser replicado."
+      ]
+    }
+  ],
   "credits": {
     "headline": "Todos os conhecimentos de Adinha vieram da trilha de inovação da Apple Developer Academy!",
     "body": ["Coincidência ou não… o projeto deu certo ;)"]
+  },
+  "creditsWithMistakes": {
+    "headline": "Todos os conhecimentos de Adinha vieram da trilha de inovação da Apple Developer Academy!",
+    "body": ["Já os erros foram por conta própria ;)"]
   },
   "ui": {
     "start": "Start",
@@ -194,6 +227,7 @@
     "restart": "Reiniciar",
     "mute": "Mudo",
     "unmute": "Com som",
-    "skip": "Toque para pular"
+    "skip": "Toque para pular",
+    "score": "Acertos"
   }
 }

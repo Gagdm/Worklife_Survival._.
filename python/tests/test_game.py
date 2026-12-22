@@ -48,7 +48,8 @@ def test_full_playthrough(game, choice):
         assert game.flow.step is Step.OUTCOME
         run(game, 1)
         click(game, 0)
-        run(game, 4.1)
+        while game.flow.step in {Step.WALK, Step.LEAVE}:
+            run(game, FRAME)
     assert game.flow.step is Step.ENDING
     run(game, 1)
     click(game, 0)
@@ -86,3 +87,23 @@ def test_keyboard_answers_the_question(game):
     run(game, 0.2)
     game.handle(pygame.Event(pygame.KEYDOWN, key=pygame.K_b))
     assert (game.flow.step, game.flow.choice) == (Step.OUTCOME, 1)
+
+
+@pytest.mark.parametrize("score", range(5))
+def test_ending_follows_the_score(score):
+    pygame.init()
+    game = Game((1280, 800))
+    for chapter in game.story.chapters:
+        while game.flow.step is not Step.QUESTION:
+            game.advance()
+        right = next(i for i, option in enumerate(chapter.options) if option.correct)
+        game.choose(right if game.flow.chapter < score else 1 - right)
+        run(game, 1)
+    while game.flow.step is not Step.ENDING:
+        game.advance()
+    assert sum(game.results) == score
+    assert game.scene.message is game.story.endings[score]
+    run(game, 4)
+    game.advance()
+    perfect = game.scene.message is game.story.credits
+    assert perfect == (score == 4)

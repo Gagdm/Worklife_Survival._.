@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import math
-
 import pygame
 
 from worklife import adinha, theme
@@ -23,10 +21,16 @@ class EndingScene(Scene):
     def enter(self, step: Step) -> None:
         super().enter(step)
         self.last = step is Step.CREDITS
-        self.message = self.story.credits if self.last else self.story.ending
+        score = sum(self.game.results)
+        self.perfect = score == len(self.story.chapters)
+        self.reaction = self.story.endings[score].reaction
+        if not self.last:
+            self.message = self.story.endings[score]
+        else:
+            self.message = self.story.credits if self.perfect else self.story.credits_with_mistakes
         self.controls.buttons = []
         if not self.last:
-            self.game.audio.play("correct")
+            self.game.audio.play("correct" if score > 1 else "wrong")
 
     def skip(self) -> None:
         self.time = max(self.time, 6)
@@ -34,13 +38,9 @@ class EndingScene(Scene):
     def draw(self, canvas: Canvas) -> None:
         canvas.background("doorway")
         x, ground = canvas.width * (ADINHA_X + 0.01), canvas.height * GROUND
-        adinha.draw_shadow(canvas, x, ground, HEIGHT)
-        if self.last:
-            pose = "okays" if self.time % 3 < 1.6 else "happy"
-            adinha.draw_idle(canvas, x, ground, HEIGHT, self.time, pose)
-        else:
-            hop = 34 * abs(math.sin(self.time * 5)) if self.time < 1.885 else 0
-            adinha.draw_idle(canvas, x, ground - hop, HEIGHT, self.time, "happy")
+        # Nos agradecimentos ela já se recuperou, qualquer que tenha sido o placar.
+        reaction = "proud" if self.last else self.reaction
+        adinha.draw_reaction(canvas, reaction, x, ground, HEIGHT, self.time)
         time = self.time - (0.5 if not self.last else 0)
         if time > 0:
             self._draw_speech(canvas, x, ground, time)

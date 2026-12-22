@@ -42,7 +42,12 @@ class GameFlow:
         self.chapter_count = chapter_count
         self.step = Step.STUDIO
         self.chapter = 0
-        self.choice: int | None = None
+        self.choices: list[int] = []
+
+    @property
+    def choice(self) -> int | None:
+        """Resposta do capítulo atual."""
+        return self.choices[self.chapter] if len(self.choices) > self.chapter else None
 
     @property
     def can_pause(self) -> bool:
@@ -55,7 +60,6 @@ class GameFlow:
             self.step = Step.LEAVE if is_last else Step.WALK
         elif self.step is Step.WALK:
             self.chapter += 1
-            self.choice = None
             self.step = Step.BRIEFING
         elif self.step is Step.CREDITS:
             self.restart()
@@ -64,11 +68,11 @@ class GameFlow:
 
     def choose(self, option: int) -> None:
         if self.step is Step.QUESTION:
-            self.choice = option
+            self.choices.append(option)
             self.step = Step.OUTCOME
 
     def restart(self) -> None:
         """Volta à tela inicial, sem repetir as animações de abertura."""
         self.step = Step.TITLE
         self.chapter = 0
-        self.choice = None
+        self.choices = []

@@ -94,7 +94,7 @@ class OfficeScene(Scene):
     def _draw_calendar(self, canvas: Canvas) -> None:
         drop = spring(progress(self.time, 0.05, 0.6)) if self.step is Step.BRIEFING else 1
         calendar(
-            canvas, 112, 24 - (1 - drop) * 130, self.chapter.month, self.chapter.topic, self.accent
+            canvas, 348, 38 - (1 - drop) * 140, self.chapter.month, self.chapter.topic, self.accent
         )
 
     # ------------------------------------------------------------------ fala

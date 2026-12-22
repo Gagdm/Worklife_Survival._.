@@ -9,6 +9,23 @@ struct Story: Decodable {
         let body: [String]
     }
 
+    /// Como a adinha recebe o resultado final.
+    enum Reaction: String, Decodable {
+        case dizzy, awkward, shrug, proud, party
+    }
+
+    struct Ending: Decodable {
+        let reaction: Reaction
+        let message: Message
+
+        private enum CodingKeys: CodingKey { case reaction }
+
+        init(from decoder: Decoder) throws {
+            reaction = try decoder.container(keyedBy: CodingKeys.self).decode(Reaction.self, forKey: .reaction)
+            message = try Message(from: decoder)
+        }
+    }
+
     struct Option: Decodable {
         let text: String
         let correct: Bool
@@ -69,6 +86,7 @@ struct Story: Decodable {
         let mute: String
         let unmute: String
         let skip: String
+        let score: String
     }
 
     let title: String
@@ -78,8 +96,9 @@ struct Story: Decodable {
     let question: String
     let lesson: String
     let chapters: [Chapter]
-    let ending: Message
+    let endings: [Ending] // um para cada quantidade de acertos
     let credits: Message
+    let creditsWithMistakes: Message
     let ui: Labels
 
     static func load() throws -> Story {

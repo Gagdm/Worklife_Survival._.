@@ -59,8 +59,8 @@ struct OutcomeView: View {
         let mouth = CGPoint(x: feet.x + 6 * scale, y: feet.y - height - 4 * scale)
         let width = split - leading - 60 * scale
         let bottom = mouth.y - 32 * scale
-        // O balão começa abaixo do botão de pausa quando não cabe ao lado dele.
-        let top = max(12, stage.insets.top)
+        // O balão começa abaixo do botão de pausa e do placar.
+        let top = stage.controlInset.height + (Theme.buttonHeight + 6) * scale
         return ZStack {
             SceneTimeline(clock: clock) { time in
                 let moving = reduceMotion ? 0 : time
@@ -110,7 +110,7 @@ struct OutcomeView: View {
                 .padding(.bottom, 16 * scale)
                 .scrollIndicatorsFlash(onAppear: true)
         }
-        .padding(.bottom, 30 * scale)
+        .padding(.bottom, 42 * scale) // espaço para o botão e a folhinha dele
         .background { paper }
         .overlay(alignment: .bottomTrailing) {
             ActionButton(title: game.story.ui.continue) {

@@ -12,7 +12,10 @@ struct GameFlow: Equatable {
     let chapterCount: Int
     private(set) var step = Step.studio
     private(set) var chapter = 0
-    private(set) var choice: Int?
+    private(set) var choices: [Int] = []
+
+    /// Resposta do capítulo atual.
+    var choice: Int? { choices.indices.contains(chapter) ? choices[chapter] : nil }
 
     init(chapterCount: Int) {
         self.chapterCount = chapterCount
@@ -38,7 +41,6 @@ struct GameFlow: Equatable {
         case .outcome: step = chapter == chapterCount - 1 ? .leave : .walk
         case .walk:
             chapter += 1
-            choice = nil
             step = .briefing
         case .leave: step = .ending
         case .ending: step = .credits
@@ -48,7 +50,7 @@ struct GameFlow: Equatable {
 
     mutating func choose(_ option: Int) {
         guard step == .question else { return }
-        choice = option
+        choices.append(option)
         step = .outcome
     }
 
@@ -56,6 +58,6 @@ struct GameFlow: Equatable {
     mutating func restart() {
         step = .title
         chapter = 0
-        choice = nil
+        choices = []
     }
 }

@@ -23,6 +23,11 @@ final class GameModel {
 
     var chapter: Story.Chapter { story.chapters[flow.chapter] }
 
+    /// Acertos e erros até agora, um por mês respondido.
+    var results: [Bool] {
+        zip(story.chapters, flow.choices).map { chapter, choice in chapter.options[choice].correct }
+    }
+
     func advance() {
         change { $0.advance() }
     }

@@ -14,6 +14,7 @@ class Message:
     headline: str
     body: tuple[str, ...]
     eyebrow: str | None = None
+    reaction: str = ""
 
 
 @dataclass(frozen=True)
@@ -60,13 +61,16 @@ class Story:
     question: str
     lesson: str
     chapters: tuple[Chapter, ...]
-    ending: Message
+    endings: tuple[Message, ...]  # um para cada quantidade de acertos
     credits: Message
+    credits_with_mistakes: Message
     ui: dict[str, str]
 
 
 def _message(data: dict) -> Message:
-    return Message(data["headline"], tuple(data["body"]), data.get("eyebrow"))
+    return Message(
+        data["headline"], tuple(data["body"]), data.get("eyebrow"), data.get("reaction", "")
+    )
 
 
 def _chapter(data: dict) -> Chapter:
@@ -97,7 +101,8 @@ def load_story(path: Path = SHARED / "content" / "story.json") -> Story:
         question=data["question"],
         lesson=data["lesson"],
         chapters=tuple(_chapter(chapter) for chapter in data["chapters"]),
-        ending=_message(data["ending"]),
+        endings=tuple(_message(ending) for ending in data["endings"]),
         credits=_message(data["credits"]),
+        credits_with_mistakes=_message(data["creditsWithMistakes"]),
         ui=data["ui"],
     )

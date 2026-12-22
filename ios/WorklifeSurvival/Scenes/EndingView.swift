@@ -5,7 +5,14 @@ struct EndingView: View {
     @Environment(GameModel.self) private var game
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var clock = SceneClock()
+    // Guardado na entrada, porque recomeçar apaga as respostas durante a saída.
+    @State private var score = 0
     let stage: Stage
+
+    private var ending: Story.Ending { game.story.endings[score] }
+    private var credits: Story.Message {
+        score == game.story.chapters.count ? game.story.credits : game.story.creditsWithMistakes
+    }
 
     var body: some View {
         let isLast = game.flow.step == .credits
@@ -13,21 +20,20 @@ struct EndingView: View {
         let feet = CGPoint(x: stage.adinhaX, y: stage.ground)
 
         SceneTimeline(clock: clock) { time in
-            let moving = reduceMotion ? 0 : time
+            // Sem movimento, mostra a reação já terminada.
+            let moving = reduceMotion ? ReactionView.still : time
             let speech = reduceMotion ? 60 : time - (isLast ? 0 : 0.5)
             let show = Motion.easeOut(Motion.progress(speech, from: 0, lasting: 0.25))
-            let hop = !isLast && moving < 1.885 ? abs(sin(moving * 5)) * height * 0.12 : 0
             ZStack {
                 Backdrop(name: "doorway", stage: stage)
-                AdinhaShadow(feet: feet, height: height, lift: hop)
-                AdinhaView.idle(
-                    isLast && moving.truncatingRemainder(dividingBy: 3) < 1.6 ? .okays : .happy,
-                    feet: CGPoint(x: feet.x, y: feet.y - hop), height: height, time: moving
+                // Nos agradecimentos ela já se recuperou, qualquer que tenha sido o placar.
+                ReactionView(
+                    reaction: isLast ? .proud : ending.reaction, feet: feet, height: height, time: moving
                 )
                 SpeechView(
                     stage: stage,
                     mouth: CGPoint(x: feet.x + height * 0.49, y: feet.y - height * 0.49),
-                    lines: lines(isLast ? game.story.credits : game.story.ending, isLast: isLast),
+                    lines: lines(isLast ? credits : ending.message, isLast: isLast),
                     time: speech,
                     button: ActionButton(
                         title: isLast ? game.story.ui.replay : game.story.ui.continue,
@@ -43,7 +49,10 @@ struct EndingView: View {
         }
         .contentShape(.rect)
         .onTapGesture { clock.jump(to: 6) }
-        .onAppear { game.audio.play(.correct) }
+        .onAppear {
+            score = game.results.filter(\.self).count
+            game.audio.play(score > 1 ? .correct : .wrong)
+        }
         .onChange(of: isLast) { clock.restart() }
     }
 

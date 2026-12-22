@@ -6,15 +6,17 @@ import pygame
 
 from worklife import theme
 from worklife.audio import Audio
-from worklife.canvas import BASE_SIZE, Canvas
+from worklife.canvas import BASE_SIZE, Canvas, load_image
 from worklife.flow import GameFlow, Step
 from worklife.motion import ease_in_out, progress
 from worklife.scenes import SCENES, Scene
 from worklife.scenes.pause import PauseMenu
 from worklife.story import Chapter, load_story
-from worklife.ui import Button, ButtonGroup
+from worklife.ui import Button, ButtonGroup, scoreboard
 
 FRAME_RATE = 60
+MENU_Y = 48
+SCORE_X = 26 + theme.BUTTON_HEIGHT + 20
 
 
 class Game:
@@ -26,6 +28,7 @@ class Game:
         # imagem, o que deixa tudo serrilhado em telas Retina.
         self.window = pygame.Window(self.story.title, size, resizable=True, allow_high_dpi=True)
         self.canvas = Canvas(self.window.get_surface())
+        self.window.set_icon(load_image("icon"))
         self.audio = Audio()
         self.running = True
         self.clock = 0.0  # tempo contínuo, para nuvens e outros detalhes de fundo
@@ -35,7 +38,7 @@ class Game:
         self.menu_button = ButtonGroup()
         self.menu_button.buttons = [
             Button(
-                pygame.FRect(24, 24, theme.BUTTON_HEIGHT, theme.BUTTON_HEIGHT),
+                pygame.FRect(26, MENU_Y, theme.BUTTON_HEIGHT, theme.BUTTON_HEIGHT),
                 self.toggle_pause,
                 style="square",
                 color=theme.AMBER,
@@ -50,6 +53,14 @@ class Game:
     @property
     def chapter(self) -> Chapter:
         return self.story.chapters[self.flow.chapter]
+
+    @property
+    def results(self) -> list[bool]:
+        """Acertos e erros até agora, um por mês respondido."""
+        return [
+            chapter.options[choice].correct
+            for chapter, choice in zip(self.story.chapters, self.flow.choices)
+        ]
 
     # ------------------------------------------------------------------ ações
 
@@ -152,6 +163,9 @@ class Game:
                 self._previous = None
         if self.flow.can_pause:
             self.menu_button.draw(self.canvas)
+            answered = self.scene.time if self.flow.step is Step.OUTCOME else 9
+            total = len(self.story.chapters)
+            scoreboard(self.canvas, SCORE_X, MENU_Y, self.results, total, answered)
         if self.menu:
             self.menu.draw(self.canvas)
 

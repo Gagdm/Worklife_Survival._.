@@ -15,10 +15,12 @@ struct Stage: Equatable {
     var interface: CGFloat { min(1.2, max(0.72, unit * 1.2)) }
     var adinhaHeight: CGFloat { max(132, 250 * unit) }
     var adinhaX: CGFloat { max(size.width * 0.16, insets.leading + adinhaHeight * 0.62) }
-    /// Respiro do botão de pausa até as bordas.
+    /// Respiro do botão de pausa até as bordas. Em cima sobra espaço para a folhinha.
     var controlInset: CGSize {
-        CGSize(width: max(24 * interface, insets.leading), height: max(24 * interface, insets.top))
+        CGSize(width: max(24 * interface, insets.leading), height: max(48 * interface, insets.top + 24 * interface))
     }
+    /// Espaço entre o botão de pausa, o placar e a plaquinha do mês.
+    static let controlGap: CGFloat = 20
     var ground: CGFloat { size.height * Self.groundRatio }
 }
 
