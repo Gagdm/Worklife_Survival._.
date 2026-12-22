@@ -110,12 +110,12 @@ POSES = {
 }
 FRAME = (510, 450)
 DETAIL = 3  # pixels por unidade da moldura
-PUPIL_INK = 38
+PUPIL_INK = 78
 SPARKLE = (255, 214, 130, 255)
 
 
 def _darken_pupils(pose: Image.Image, gray: int) -> Image.Image:
-    """Troca o cinza da pupila por quase preto, próximo dos óculos.
+    """Troca o cinza da pupila por um grafite, entre o original e a cor dos óculos.
 
     Só mexe em tons neutros entre a pupila e o branco do olho, o que mantém as
     bordas suaves.
@@ -157,7 +157,7 @@ def build_poses() -> None:
 # Centro e raio interno das lentes, na moldura.
 LENSES = ((175.6, 225), (341.8, 225))
 LENS_RADIUS = 66
-SPIRAL_INK = (58, 63, 61)
+SPIRAL_INK = (78, 78, 78)
 TEETH = (255, 224, 120)
 
 
