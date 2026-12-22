@@ -31,9 +31,9 @@ def click(game: Game, index: int) -> None:
 
 @pytest.mark.parametrize("choice", [0, 1])
 def test_full_playthrough(game, choice):
-    run(game, 10)
+    run(game, 11)
     assert game.flow.step is Step.TITLE
-    run(game, 6)
+    run(game, 7)
     click(game, 0)
     run(game, 3.5)
     assert game.flow.step is Step.PREMISE
@@ -48,7 +48,7 @@ def test_full_playthrough(game, choice):
         assert game.flow.step is Step.OUTCOME
         run(game, 1)
         click(game, 0)
-        run(game, 2.7)
+        run(game, 4.1)
     assert game.flow.step is Step.ENDING
     run(game, 1)
     click(game, 0)
