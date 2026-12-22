@@ -14,7 +14,6 @@ enum Theme {
     static let green = Color(62, 130, 32) // avançar
     static let amber = Color(255, 185, 78) // pausar e recomeçar
     static let star = Color(255, 211, 92)
-    static let titleInk = Color(62, 27, 4)
     static let dusk = Color(40, 34, 60)
 
     static let outline: CGFloat = 3.5 // o mesmo traço em balões, botões e placas

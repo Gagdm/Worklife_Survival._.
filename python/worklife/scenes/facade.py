@@ -39,6 +39,8 @@ OPEN_START, OPEN_END = 3.2, 4.9
 JUMP_START, JUMP_END = 3.85, 4.7
 WINK_AT = 2.6
 TITLE_AT = 4.65
+# Imagem gerada por `tools/build_title.py`.
+TITLE_WIDTH, TITLE_SHAPE, TITLE_TOP = 1250, 328 / 2400, 12
 READY_AT = 5.3
 
 # Queda.
@@ -230,34 +232,26 @@ class FacadeScene(Scene):
         layer.set_alpha(round(power * 255))
         canvas.surface.blit(layer, (x, y))
 
-    def title_size(self, canvas: Canvas) -> float:
-        """Maior letra que cabe entre o botão de configurações e o mesmo espaço à direita."""
-        size = 118 * self._title_camera(canvas).zoom
-        # O contorno passa um pouco da largura das letras.
-        width = canvas.text_size(self.story.title, size, "display")[0] + size * 0.13
-        free = canvas.width - 2 * (SETTINGS.right + TITLE_GAP)
-        return size * min(1, free / width)
+    def title_rect(self, canvas: Canvas, camera: Camera) -> pygame.FRect:
+        """O maior título que cabe entre o botão de configurações e o mesmo espaço à direita."""
+        # Tamanho fixo: redesenhar a imagem a cada quadro do zoom custa caro.
+        natural = TITLE_WIDTH * self._title_camera(canvas).zoom
+        width = min(natural, canvas.width - 2 * (SETTINGS.right + TITLE_GAP))
+        height = width * TITLE_SHAPE
+        middle, top = camera.point(CENTER, TITLE_TOP)
+        # Se ele encolher, continua no meio da faixa que ocuparia.
+        return pygame.FRect(
+            middle - width / 2, top + (natural * TITLE_SHAPE - height) / 2, width, height
+        )
 
     def _draw_title(self, canvas: Canvas, camera: Camera, alpha: float) -> None:
         time = READY_AT if self.falling else self.time
         show = progress(time, TITLE_AT, 0.55)
         if show <= 0 or alpha <= 0:
             return
-        middle = camera.point(CENTER, 0)[0]
-        # Tamanho fixo: redesenhar as letras a cada quadro do zoom custa caro.
-        natural = 118 * self._title_camera(canvas).zoom
-        size = self.title_size(canvas)
-        # Se ele encolher, continua no meio da faixa que ocuparia.
-        top = camera.point(0, 26)[1] + (natural - size) / 2 - (1 - spring(show)) * 90
-        canvas.sign_text(
-            self.story.title,
-            middle,
-            top,
-            size,
-            theme.PAPER,
-            theme.TITLE_INK,
-            min(1, show * 2) * alpha,
-        )
+        rect = self.title_rect(canvas, camera)
+        rect.y -= (1 - spring(show)) * 90
+        canvas.image("title", rect, min(1, show * 2) * alpha)
 
         drop = spring(progress(time, TITLE_AT + 0.15, 0.6))
         if drop > 0 and alpha > 0.5:

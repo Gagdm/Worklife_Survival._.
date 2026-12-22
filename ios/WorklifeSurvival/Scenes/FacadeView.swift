@@ -20,6 +20,9 @@ struct FacadeView: View {
     private static let open = (start: 3.2, end: 4.9)
     private static let jump = (start: 3.85, end: 4.7)
     private static let winkAt = 2.6
+    /// Imagem gerada por `tools/build_title.py`.
+    private static let titleSize = CGSize(width: 1250, height: 1250 * 328 / 2400)
+    private static let titleTop: CGFloat = 12
     private static let titleAt = 4.65
     private static let readyAt = 5.3
 
@@ -43,7 +46,6 @@ struct FacadeView: View {
     private var isFalling: Bool { game.flow.step == .fall }
 
     var body: some View {
-        let sign = Sign(game.story.title, size: 118 * home.zoom, fitting: stage.titleWidth)
         SceneTimeline(clock: clock) { elapsed in
             // A queda conta desde o toque no Start, mesmo que esta cena só apareça depois dele.
             let time = isFalling ? Date.now.timeIntervalSince(game.stepBegan) : elapsed
@@ -55,13 +57,13 @@ struct FacadeView: View {
                 if !isFalling, time < Self.open.end { windowScene(camera, time: time) }
                 GardenView(camera: camera, home: home, time: clouds)
                 if isFalling {
-                    title(camera, sign: sign, time: Self.readyAt)
+                    title(camera, time: Self.readyAt)
                         .opacity(1 - Motion.progress(time, from: Self.slip, lasting: 0.35))
                     // Apaga antes de a câmera descer com ela.
                     signLight.opacity(1 - Motion.progress(time, from: Self.slip - 0.3, lasting: 0.3))
                     fall(camera, time: time)
                 } else {
-                    title(camera, sign: sign, time: time)
+                    title(camera, time: time)
                     signLight.opacity(Motion.progress(time, from: Self.open.end, lasting: 0.4))
                     adinha(camera, time: time)
                     if time >= Self.open.end {
@@ -201,19 +203,31 @@ struct FacadeView: View {
         }
     }
 
+    /// O maior título que cabe entre os botões, sem mudar de tamanho durante o zoom.
+    private func titleRect(_ camera: Camera) -> CGRect {
+        let natural = Self.titleSize.width * home.zoom
+        let width = min(natural, stage.titleWidth)
+        let shape = Self.titleSize.height / Self.titleSize.width
+        let top = camera.point(Self.axis, Self.titleTop)
+        // Se ele encolher, continua no meio da faixa que ocuparia.
+        return CGRect(
+            x: top.x - width / 2, y: top.y + (natural - width) * shape / 2, width: width, height: width * shape
+        )
+    }
+
     @ViewBuilder
-    private func title(_ camera: Camera, sign: Sign, time: Double) -> some View {
+    private func title(_ camera: Camera, time: Double) -> some View {
         let show = Motion.progress(time, from: Self.titleAt, lasting: 0.55)
         if show > 0 {
-            // 97% da altura da letra: distância do topo até a linha de base.
-            // Se ele encolher para não encostar no botão, continua no meio da faixa que ocuparia.
-            let top = camera.point(0, 26).y + (118 * home.zoom - sign.size) / 2
-            let baseline = top - (1 - Motion.spring(show)) * 90 * home.zoom + sign.size * 0.97
-            SignView(
-                sign: sign, x: camera.point(Self.axis, 0).x, baseline: baseline,
-                color: Theme.paper, ink: Theme.titleInk, label: game.story.title
-            )
-            .opacity(min(1, show * 2))
+            let place = titleRect(camera)
+            SharedAssets.image("title", height: place.height)
+                .resizable()
+                .frame(width: place.width, height: place.height)
+                .position(x: place.midX, y: place.midY - (1 - Motion.spring(show)) * 90 * home.zoom)
+                .opacity(min(1, show * 2))
+                .accessibilityElement()
+                .accessibilityLabel(game.story.title)
+                .accessibilityAddTraits(.isHeader)
             startButton(camera, time: time)
         }
     }

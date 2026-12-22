@@ -26,6 +26,7 @@ enum SharedAssets {
     static func warmUp() {
         Task.detached(priority: .userInitiated) {
             _ = Scenery.shared
+            for level in [1, 2, 4] { _ = reduced("title", level: level) }
             for name in ["walkBody", "walkCrown", "walkArm", "normal", "happy", "cheer"] {
                 // Todos os tamanhos, porque ela muda de escala durante o zoom.
                 for level in [1, 2, 4, 8] { _ = reduced("adinha/\(name)", level: level) }

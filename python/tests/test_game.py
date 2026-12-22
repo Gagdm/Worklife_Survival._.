@@ -151,9 +151,10 @@ def test_title_stays_clear_of_the_settings_button(size):
     pygame.init()
     game = Game(size)
     canvas = game.canvas
-    letters = FacadeScene(game).title_size(canvas)
-    width = canvas.text_size(game.story.title, letters, "display")[0] + letters * 0.13
-    assert (canvas.width - width) / 2 > SETTINGS.right + 15
+    scene = FacadeScene(game)
+    title = scene.title_rect(canvas, scene._title_camera(canvas))
+    assert title.left > SETTINGS.right + 15
+    assert title.right < canvas.width
 
 
 def test_graphics_card_moves_the_rooms_during_the_walk():
