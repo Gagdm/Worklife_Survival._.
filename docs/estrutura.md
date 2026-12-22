@@ -9,6 +9,7 @@ Worklife_Survival/
 ├── shared/                 o que as duas versões leem
 │   ├── content/story.json  roteiro: textos, opções, casos reais e cores
 │   ├── content/scenery.json  a cidade da tela inicial, em camadas de formas
+│   ├── content/fruit.json  o talo com a folha e as maçãs do placar
 │   ├── images/
 │   ├── fonts/              Titan One, a fonte dos títulos
 │   └── audio/
@@ -17,7 +18,7 @@ Worklife_Survival/
 │   ├── worklife/
 │   │   ├── flow.py         ordem das telas, sem pygame
 │   │   ├── story.py        leitura do roteiro
-│   │   ├── canvas.py, ui.py, adinha.py, scenery.py    desenho
+│   │   ├── canvas.py, ui.py, fruit.py, adinha.py, scenery.py    desenho
 │   │   └── scenes/         um arquivo por momento do jogo
 │   └── tests/
 ├── ios/
@@ -73,8 +74,16 @@ projeto), então não existe uma segunda cópia das imagens.
 ## Decisões de design
 
 - **Uma receita só.** Botões, balões e placas usam o traço escuro dos óculos da adinha, o creme do
-  brilho da maçã e uma folhinha. Os botões são teclas que afundam ao toque, como os da primeira versão.
+  brilho da maçã e o talo com a folhinha. Os botões são teclas que afundam ao toque, como os da primeira versão.
   A cor diz a função: verde avança, amarelo pausa ou recomeça, vermelho silencia.
+- **Talo e folha.** São uma peça só, desenhada em `fruit.json` e usada nos botões e nas maçãs do placar
+  das duas versões. A folha nasce na borda do talo, como na adinha. `tools/build_fruit.py` gera o arquivo.
+- **Toque no iOS.** No iOS 26, a face dos botões é o Liquid Glass nativo (`glassEffect` interativo), que se
+  estica e se ilumina sob o dedo. Do iOS 17 ao 18, que não têm esse material, o botão cede como uma gota e
+  um reflexo atravessa a peça.
+- **Placar.** As quatro maçãs no topo começam escuras, ganham cor no acerto e ficam amassadas no erro. A
+  forma também muda, para não depender só da cor. O final e a reação da adinha seguem o número de acertos
+  e ficam em `endings`, no `story.json`.
 - **Fontes.** Títulos e botões usam a Titan One nas duas versões. Nos textos, o iOS usa a SF Pro Rounded,
   do sistema. A licença da San Francisco não permite distribuí-la em um jogo para outras plataformas,
   então o Python usa a Nunito, que tem o mesmo desenho arredondado e licença aberta.
@@ -85,8 +94,12 @@ projeto), então não existe uma segunda cópia das imagens.
 - **Resolução.** As imagens saem dos desenhos originais em alta resolução. No Mac, a janela do Python
   usa os pixels reais da tela Retina, em vez de deixar o sistema esticar o jogo.
 - **Caminhada.** A fase do passo nasce da distância percorrida, então o pé apoiado não escorrega.
+- **Piscada.** As pálpebras são desenhadas pelo jogo e fecham aos poucos, em intervalos desiguais.
 - **Aberturas.** A tela de lançamento do iOS é só branca, como pede a HIG, e as animações vêm depois
   dela. Um toque pula cada uma.
+- **Ícone.** A adinha pisca, com uma estrela no olho e o polegar para cima, sobre o céu da tela inicial.
+  São três imagens de 1024 × 1024 (clara, escura e de um tom só), e o sistema gera os tamanhos menores.
+  A janela do Python usa o mesmo desenho.
 - **Tamanho dos controles.** Os botões do iOS têm pelo menos 44 pt.
 - **Acessibilidade.** No iOS, o jogo respeita Reduzir Movimento, o tamanho de texto do sistema, o
   VoiceOver e o modo silencioso.
