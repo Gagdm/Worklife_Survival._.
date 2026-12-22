@@ -75,6 +75,12 @@ RIFF = [
     *[(6, 0.25, 0, True), (6.25, 0.25, 0, True), (6.5, 0.5, 5, False), (7, 1, 6, False)],
 ]
 
+# Base do refrão e do solo: acordes abertos com galopes abafados no meio.
+WALL = [
+    *[(0, 1.5, False), (1.5, 0.25, True), (1.75, 0.25, True), (2, 0.5, False)],
+    *[(2.5, 0.25, True), (2.75, 0.25, True), (3, 0.5, False), (3.5, 0.5, False)],
+]
+
 # Melodias: (tempo, duração, nota) ou (tempo, duração, nota, nota de onde a corda é puxada).
 VERSE_TUNE = [
     *[(0.5, 0.5, 69), (1, 1, 74), (2, 0.5, 72), (2.5, 1.5, 69)],
@@ -300,12 +306,17 @@ def rhythm_guitar(take: int) -> np.ndarray:
 
     def wall(bar: int, roots: list) -> None:
         for index, root in enumerate(roots):
-            for beat, length in ((0, 1.5), (1.5, 1), (2.5, 0.5), (3, 0.5), (3.5, 0.5)):
-                chord((bar + index) * 4 + beat, root, length)
+            for beat, length, muted in WALL:
+                chord((bar + index) * 4 + beat, root, length, muted)
 
     if take % 2 == 0:
         riff(INTRO)
     riff(INTRO + 2)
+    if take < 2:
+        # Na segunda metade do verso ela ameaça por baixo da melodia.
+        for index, root in enumerate(VERSE_ROOTS[4:]):
+            for beat in (0, 0.5, 0.75, 1, 1.5, 1.75, 2, 2.5, 2.75, 3, 3.5, 3.75):
+                chord((VERSE + 4 + index) * 4 + beat, root, 0.5 if beat % 1 == 0 else 0.25, True)
     # A tensão antes do refrão: abafada, crescendo, até o silêncio.
     for index, root in enumerate((G, A, B_FLAT)):
         for step in range(16):
@@ -321,11 +332,19 @@ def rhythm_guitar(take: int) -> np.ndarray:
     wall(FINALE, [*CHORUS_ROOTS[:-1], C])
     riff(ENDING)
     chord((ENDING + 2) * 4, D, 7)
-    tone = Amplifier(HIGH_GAIN if take < 2 else MARSHALL).play(equalize(track.mono, high(90)))
+    # Um pedal antes do amplificador corta o grave e empurra o médio: o ataque fica de metal.
+    pushed = equalize(track.mono, lambda f: high(170, 1)(f) * bell(950, 7, 1.2)(f))
+    tone = Amplifier(HIGH_GAIN if take < 2 else MARSHALL).play(pushed * 1.3)
+    start, end = (int(bar * 4 * BEAT * RATE) for bar in (VERSE + 4, BUILD))
+    tone[start:end] *= 0.55
     return equalize(
         tone,
         lambda f: (
-            high(85, 3)(f) * low(7500)(f) * bell(180, -4)(f) * bell(800, 7)(f) * bell(3400, -4)(f)
+            high(80, 3)(f)
+            * low(8500)(f)
+            * bell(105, 3, 0.6)(f)
+            * bell(900, 4)(f)
+            * bell(3600, -4, 0.8)(f)
         ),
     )
 
@@ -484,7 +503,8 @@ def drums() -> np.ndarray:
     def loud(bar: int, count: int, cymbal: str) -> None:
         hit("china" if cymbal == "crash" else "crash", bar * 4)
         for index in range(count):
-            kicks = (0, 1.5, 2, 2.75) if index % 2 else (0, 0.75, 2, 2.5, 3.5)
+            # O bumbo dobra os galopes da guitarra.
+            kicks = (0, 1.5, 1.75, 2, 2.5, 2.75) if bar >= CHORUS else (0, 0.75, 2, 2.5)
             groove(bar + index, cymbal, kicks, filling=index == count - 1)
             if index and index % 4 == 0:
                 hit("china", (bar + index) * 4, 0.9, 0.8)
