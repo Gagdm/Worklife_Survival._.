@@ -12,10 +12,10 @@ defaults:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # a mais nova que ainda oferece o Python 3.9
     strategy:
       matrix:
-        python-version: ["3.10", "3.13"]
+        python-version: ["3.9", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

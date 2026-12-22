@@ -10,7 +10,7 @@ Joguinho sobre as decisões do dia a dia no trabalho, estrelado pela Adinha. Nas
 
 ## Como rodar
 
-**Python** (3.10 ou mais novo)
+**Python** (3.9 ou mais novo, como o que já vem no Mac)
 
 ```bash
 cd python

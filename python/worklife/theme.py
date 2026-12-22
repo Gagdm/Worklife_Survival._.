@@ -32,4 +32,4 @@ def rgb(value: str) -> tuple[int, int, int]:
 
 
 def mix(a: tuple, b: tuple, t: float) -> tuple[int, int, int]:
-    return tuple(round(x + (y - x) * t) for x, y in zip(a[:3], b[:3], strict=True))
+    return tuple(round(x + (y - x) * t) for x, y in zip(a[:3], b[:3]))
