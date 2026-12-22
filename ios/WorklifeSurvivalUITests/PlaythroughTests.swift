@@ -85,7 +85,8 @@ final class PlaythroughTests: XCTestCase {
     private func tapContinue(naming name: String, timeout: TimeInterval = 10, settle: TimeInterval = 0.8) {
         let button = app.buttons["Continuar"]
         XCTAssertTrue(button.waitForExistence(timeout: timeout), name)
-        capture(name, after: settle)
+        // Na chegada o botão já existe enquanto ela cai, mas o balão só aparece depois.
+        capture(name, after: name.hasPrefix("chegada") ? 2.5 : settle)
         button.tap()
     }
 
