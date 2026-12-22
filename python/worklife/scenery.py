@@ -14,7 +14,7 @@ from functools import lru_cache
 import pygame
 
 from worklife import theme
-from worklife.canvas import WORLD_SIZE, Canvas
+from worklife.canvas import OPAQUE, WORLD_SIZE, Canvas
 from worklife.paths import SHARED
 
 CLOUD_LOOP = 2500  # largura da faixa de nuvens
@@ -66,7 +66,7 @@ def _sky(width: int, height: int) -> pygame.Surface:
     top, bottom = _load()["sky"]
     for y in range(64):
         strip.set_at((0, y), theme.mix(top, bottom, y / 63))
-    return pygame.transform.smoothscale(strip, (width, height)).convert()
+    return pygame.transform.smoothscale(strip, (width, height)).convert(OPAQUE)
 
 
 @lru_cache(maxsize=160)
@@ -77,17 +77,26 @@ def _oval(width: int, height: int, color: tuple) -> pygame.Surface:
     return pygame.transform.smoothscale(big, (width, height))
 
 
-def _draw_shapes(surface: pygame.Surface, shapes: list, camera: Camera) -> None:
+def _draw_shapes(
+    surface: pygame.Surface, shapes: list, camera: Camera, cover: pygame.Rect | None = None
+) -> None:
     scale = camera.canvas.scale
     # A origem é arredondada uma vez, para a camada inteira andar junta.
     left, top = (round(value * scale) for value in camera.point(0, 0))
-    _draw_shapes_at(surface, shapes, left, top, camera.zoom * scale)
+    _draw_shapes_at(surface, shapes, left, top, camera.zoom * scale, cover)
 
 
 def _draw_shapes_at(
-    surface: pygame.Surface, shapes: list, left: int, top: int, zoom: float
+    surface: pygame.Surface,
+    shapes: list,
+    left: int,
+    top: int,
+    zoom: float,
+    cover: pygame.Rect | None = None,
 ) -> None:
+    """`cover` é uma parede mais à frente: o que fica atrás dela não é pintado."""
     width, height = surface.get_size()
+    a, b, c, d = (cover.x, cover.right, cover.y, cover.bottom) if cover else (0, 0, 0, 0)
     for kind, color, *values in shapes:
         if kind == "r":
             x, y, w, h = values
@@ -95,6 +104,13 @@ def _draw_shapes_at(
             if x0 < width and y0 < height:
                 x1, y1 = left + round((x + w) * zoom), top + round((y + h) * zoom)
                 if x1 > 0 and y1 > 0:
+                    if a < b and y0 >= c and min(y1, height) <= d:
+                        if x0 >= a:
+                            x0 = max(x0, b)
+                        elif x1 <= b:
+                            x1 = min(x1, a)
+                        if x0 >= x1:
+                            continue
                     surface.fill(color, (x0, y0, max(1, x1 - x0), max(1, y1 - y0)))
         elif kind == "p":
             points = [
@@ -118,90 +134,102 @@ def _draw_shapes_at(
                 surface.blit(_oval(*size, color), (round(x0), round(y0)))
 
 
-def _first_visible(layer: dict, view: Camera) -> int:
-    """Índice da última forma que cobre a tela inteira, ou -1.
-
-    O que vem antes dela, nesta camada e nas de trás, não precisa ser desenhado.
-    """
-    x0, y0 = view.point(0, 0)
-    shapes = layer["shapes"]
-    for index in range(len(shapes) - 1, -1, -1):
-        kind, _, *values = shapes[index]
-        if kind != "r":
-            continue
-        x, y, w, h = (value * view.zoom for value in values)
-        covers_x = x0 + x <= 0 and x0 + x + w >= view.canvas.width
-        if covers_x and y0 + y <= 0 and y0 + y + h >= view.canvas.height:
-            return index
-    return -1
+def _walls(layer: dict, view: Camera) -> list[tuple[int, pygame.Rect]]:
+    """Paredes grandes da camada na tela, em pixels, com a posição de cada uma na lista."""
+    if "walls" not in layer:
+        layer["walls"] = [
+            (index, shape[2:])
+            for index, shape in enumerate(layer["shapes"])
+            if shape[0] == "r" and shape[4] > 300 and shape[5] > 200
+        ]
+    scale = view.canvas.scale
+    left, top = (round(value * scale) for value in view.point(0, 0))
+    zoom, screen = view.zoom * scale, view.canvas.surface.get_rect()
+    result = []
+    for index, (x, y, w, h) in layer["walls"]:
+        x0, y0 = left + round(x * zoom), top + round(y * zoom)
+        x1, y1 = left + round((x + w) * zoom), top + round((y + h) * zoom)
+        result.append((index, pygame.Rect(x0, y0, x1 - x0, y1 - y0).clip(screen)))
+    return result
 
 
 class _Still:
-    """Camadas prontas para a câmera parada: na tela inicial, só as nuvens mudam de lugar."""
+    """Cidade pronta para a câmera parada: na tela inicial, só as nuvens mudam de lugar.
+
+    São três imagens: o céu, a faixa de nuvens e os prédios.
+    """
 
     def __init__(self) -> None:
         self.key: tuple = ()
-        self.layers: dict[str, tuple[pygame.Surface, int, int]] = {}
 
-    def fetch(self, layer: dict, view: Camera) -> tuple[pygame.Surface, tuple[int, int]]:
-        surface, scale = view.canvas.surface, view.canvas.scale
-        key = surface.get_size(), round(view.zoom * scale, 6)
-        if key != self.key:
-            self.key, self.layers = key, {}
-        left, top = (round(value * scale) for value in view.point(0, 0))
-        if layer["name"] not in self.layers:
-            self.layers[layer["name"]] = self._paint(layer, view, left, top)
-        image, x, y = self.layers[layer["name"]]
-        return image, (left + x, top + y)
+    def prepare(self, home: Camera) -> None:
+        size = home.canvas.surface.get_size()
+        key = size, round(home.zoom, 6)
+        if key == self.key:
+            return
+        self.key = key
+        layers = _load()["layers"][:-1]
+        split = next(index for index, layer in enumerate(layers) if "drift" in layer)
+        self.sky = _sky(*size).copy()
+        for layer in layers[:split]:
+            _draw_shapes(self.sky, layer["shapes"], home)
 
-    @staticmethod
-    def _paint(layer: dict, view: Camera, left: int, top: int) -> tuple[pygame.Surface, int, int]:
-        """Pinta a camada e guarda só a parte usada. As nuvens têm folga dos lados."""
-        width, height = view.canvas.surface.get_size()
-        margin = width if layer.get("drift") else 0
-        sheet = pygame.Surface((width + margin * 2, height), pygame.SRCALPHA)
-        zoom = view.zoom * view.canvas.scale
-        _draw_shapes_at(sheet, layer["shapes"], left + margin, top, zoom)
+        # As nuvens têm folga dos lados, para entrar e sair da tela.
+        margin = size[0]
+        sheet = pygame.Surface((margin * 3, size[1]), pygame.SRCALPHA)
+        left, top = (round(value * home.canvas.scale) for value in home.point(0, 0))
+        zoom = home.zoom * home.canvas.scale
+        _draw_shapes_at(sheet, layers[split]["shapes"], left + margin, top, zoom)
         box = sheet.get_bounding_rect()
-        image = sheet.subsurface(box).copy()
-        return image, box.x - margin - left, box.y - top
+        self.clouds = sheet.subsurface(box).copy()
+        self.drift = layers[split]["drift"]
+        self.corner = box.x - margin, box.y
+
+        self.buildings = pygame.Surface(size, pygame.SRCALPHA)
+        for layer in layers[split + 1 :]:
+            _draw_shapes(self.buildings, layer["shapes"], home)
+        # Quase tudo é opaco ou vazio, e assim a cópia pula o que não precisa misturar.
+        self.buildings.set_alpha(255, pygame.RLEACCEL)
+
+    def draw(self, home: Camera, time: float) -> None:
+        self.prepare(home)
+        surface, zoom = home.canvas.surface, home.zoom * home.canvas.scale
+        surface.blit(self.sky, (0, 0))
+        shift = self.drift * time % CLOUD_LOOP
+        for x in (shift, shift - CLOUD_LOOP):
+            surface.blit(self.clouds, (self.corner[0] + round(x * zoom), self.corner[1]))
+        surface.blit(self.buildings, (0, 0))
 
 
 _still = _Still()
 
 
-def prepare(home: Camera) -> None:
-    """Pinta as camadas da tela inicial antes da hora, para o zoom não engasgar no fim."""
-    for layer in _load()["layers"][:-1]:
-        _still.fetch(layer, home.at_depth(layer["depth"], home))
-
-
-def _draw_layer(layer: dict, view: Camera, still: bool, first: int = 0) -> None:
-    if still:
-        view.canvas.surface.blit(*_still.fetch(layer, view))
-    else:
-        _draw_shapes(view.canvas.surface, layer["shapes"][first:], view)
-
-
 def draw_city(canvas: Canvas, camera: Camera, home: Camera, time: float) -> None:
     """`home` é o enquadramento inicial. Com a câmera parada, só as nuvens se movem aqui."""
-    still = abs(camera.zoom / home.zoom - 1) < 1e-6
+    if abs(camera.zoom / home.zoom - 1) < 1e-6:
+        _still.draw(home, time)
+        return
     views = []
+    screen = canvas.surface.get_rect()
+    cover = pygame.Rect(0, 0, 0, 0)
     for layer in reversed(_load()["layers"][:-1]):
         view = camera.at_depth(layer["depth"], home)
-        first = -1 if still else _first_visible(layer, view)
-        views.append((layer, view, max(0, first)))
+        walls = _walls(layer, view)
+        # Uma parede que toma a tela inteira esconde tudo o que vem antes dela.
+        first = max((index for index, wall in walls if wall == screen), default=-1)
+        views.append((layer, view, max(0, first), cover))
         if first >= 0:
             break
         if "drift" in layer:
             # As nuvens dão a volta: a mesma faixa entra de novo pela esquerda.
             view.x -= layer["drift"] * time % CLOUD_LOOP
             again = Camera(view.x + CLOUD_LOOP, view.y, view.zoom, canvas)
-            views.append((layer, again, 0))
+            views.append((layer, again, 0, cover))
+        cover = max((cover, *(wall for _, wall in walls)), key=lambda wall: wall.w * wall.h)
     else:
         canvas.surface.blit(_sky(*canvas.surface.get_size()), (0, 0))
-    for layer, view, first in reversed(views):
-        _draw_layer(layer, view, still, first)
+    for layer, view, first, cover in reversed(views):
+        _draw_shapes(canvas.surface, layer["shapes"][first:], view, cover)
 
 
 def wind(x: float, y: float, time: float) -> float:
@@ -211,17 +239,18 @@ def wind(x: float, y: float, time: float) -> float:
     return reach * gust * (math.sin(time * 1.4 + x * 0.012) + 0.3 * math.sin(time * 3.1 + x * 0.05))
 
 
+def _fill(canvas: Canvas, points: list[tuple[float, float]], color: tuple) -> None:
+    points = [(x * canvas.scale, y * canvas.scale) for x, y in points]
+    pygame.draw.polygon(canvas.surface, color, points)
+    pygame.draw.aalines(canvas.surface, color, True, points)
+
+
 def draw_garden(canvas: Canvas, camera: Camera, home: Camera, time: float) -> None:
     """As copas ficam sempre na base da tela, seja qual for a proporção da janela."""
     layer = _load()["layers"][-1]
     view = camera.at_depth(layer["depth"], home)
     view.y += WORLD_SIZE[1] - (home.y + canvas.height / 2 / home.zoom)
     width = canvas.width + 40
-
-    def fill(points: list[tuple[float, float]], color: tuple) -> None:
-        points = [(x * canvas.scale, y * canvas.scale) for x, y in points]
-        pygame.draw.polygon(canvas.surface, color, points)
-        pygame.draw.aalines(canvas.surface, color, True, points)
 
     for kind, color, x, y, w, h in layer["shapes"]:
         if kind == "r":
@@ -231,7 +260,11 @@ def draw_garden(canvas: Canvas, camera: Camera, home: Camera, time: float) -> No
         cx, cy = view.point(x + wind(x, y, time), y)
         rx, ry = w * view.zoom, h * view.zoom
         if -rx - 40 < cx < width + rx:
-            fill([(cx + rx * dx, cy + ry * dy) for dx, dy in _CIRCLE], color)
+            _fill(canvas, [(cx + rx * dx, cy + ry * dy) for dx, dy in _CIRCLE], color)
+
+
+def draw_leaves(canvas: Canvas, home: Camera, time: float) -> None:
+    """Folhas soltas, na frente de tudo, inclusive da adinha."""
     # Poucas folhas soltas atravessam a cena, cada uma no seu tempo.
     for index in range(3):
         run = (time / (17 + index * 4) + index * 0.37) % 1
@@ -243,12 +276,12 @@ def draw_garden(canvas: Canvas, camera: Camera, home: Camera, time: float) -> No
             # A elipse afina nas pontas e vira folha.
             px, py = dx * 11, dy * thick * (1 - dx * dx * 0.6)
             blade.append(
-                view.point(
+                home.point(
                     x + px * math.cos(angle) - py * math.sin(angle),
                     y + px * math.sin(angle) + py * math.cos(angle),
                 )
             )
-        fill(blade, theme.rgb("#86B838"))
+        _fill(canvas, blade, theme.rgb("#86B838"))
 
 
 def draw_room(canvas: Canvas, camera: Camera) -> None:

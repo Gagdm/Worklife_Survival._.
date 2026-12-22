@@ -1,8 +1,8 @@
 import pytest
 
 from worklife.adinha import CYCLE, STANCE, blink, foot_position
-from worklife.app import steady
-from worklife.motion import Gait
+from worklife.motion import Gait, bounce
+from worklife.screen import Pace
 
 
 @pytest.mark.parametrize("stride", [0.4, 1])
@@ -48,6 +48,16 @@ def test_walk_ends_with_the_feet_together():
 
 
 def test_frame_time_is_steady():
-    assert steady(0.0155) == steady(0.0178) == pytest.approx(1 / 60)
-    assert steady(0.0333) == pytest.approx(1 / 30)
-    assert steady(2) == 0.05
+    """O relógio oscila, o movimento não, e o total continua certo."""
+    pace = Pace()
+    elapsed = [0.0148 if index % 2 else 0.0186 for index in range(600)]
+    steps = [pace.step(value) for value in elapsed]
+    assert max(steps[60:]) - min(steps[60:]) < 0.001
+    assert sum(steps) == pytest.approx(sum(elapsed), abs=0.02)
+    assert pace.step(2) == 0.05
+
+
+def test_letters_never_sink():
+    """As letras da abertura param na linha do mar, sem passar dela."""
+    heights = [bounce(step / 200) for step in range(201)]
+    assert max(heights) == heights[-1] == 1

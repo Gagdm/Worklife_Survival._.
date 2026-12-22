@@ -24,7 +24,14 @@ struct Scenery {
 
     struct Garden {
         let depth: Double
-        fileprivate let shapes: [Shape]
+        let leaves: [Leaf]
+    }
+
+    /// Uma forma das copas, com a posição que o vento usa.
+    struct Leaf {
+        let color: Color
+        let path: Path
+        let center: CGPoint?
     }
 
     static let shared = load()
@@ -100,7 +107,12 @@ struct Scenery {
             }
             layers.removeLast()
             let last = file.layers[file.layers.count - 1]
-            let garden = Garden(depth: last.depth, shapes: last.shapes)
+            let garden = Garden(depth: last.depth, leaves: last.shapes.map { shape in
+                Leaf(
+                    color: Color(hex: shape.color), path: shape.path,
+                    center: shape.kind == "e" ? CGPoint(x: shape.values[0], y: shape.values[1]) : nil
+                )
+            })
             return Scenery(
                 sky: Gradient(colors: file.sky.map { Color(hex: $0) }),
                 city: layers, garden: garden, room: batches(file.room)
@@ -126,7 +138,7 @@ struct Scenery {
 }
 
 /// Converte posições do cenário em posições da tela.
-struct Camera {
+struct Camera: Equatable {
     var center: CGPoint
     let zoom: CGFloat
     let size: CGSize
@@ -183,7 +195,7 @@ extension GraphicsContext {
         }
     }
 
-    /// `home` é o enquadramento da tela inicial. Com a câmera parada, só as nuvens se movem aqui.
+    /// A cidade inteira, com a câmera em movimento. `home` é o enquadramento da tela inicial.
     func drawCity(camera: Camera, home: Camera, time: Double) {
         let scenery = Scenery.shared
         let screen = CGRect(origin: .zero, size: camera.size)
@@ -210,6 +222,32 @@ extension GraphicsContext {
         for (layer, view) in views.reversed() { draw(layer.batches, camera: view) }
     }
 
+    /// Só o céu, só as nuvens ou só os prédios, com a câmera parada na tela inicial.
+    func drawPart(_ part: StillCityView.Part, home: Camera, time: Double = 0) {
+        let scenery = Scenery.shared
+        let split = scenery.city.firstIndex { $0.drift > 0 } ?? 0
+        switch part {
+        case .sky:
+            fill(
+                Path(CGRect(origin: .zero, size: home.size)),
+                with: .linearGradient(
+                    scenery.sky, startPoint: .zero, endPoint: CGPoint(x: 0, y: home.size.height)
+                )
+            )
+            for layer in scenery.city[..<split] { draw(layer.batches, camera: home) }
+        case .clouds:
+            let layer = scenery.city[split]
+            let shift = (layer.drift * time).truncatingRemainder(dividingBy: Self.cloudLoop)
+            for x in [shift, shift - Self.cloudLoop] {
+                var view = home
+                view.center.x -= x
+                draw(layer.batches, camera: view)
+            }
+        case .buildings:
+            for layer in scenery.city[(split + 1)...] { draw(layer.batches, camera: home) }
+        }
+    }
+
     /// As copas ficam sempre na base da tela, seja qual for a proporção dela.
     func drawGarden(camera: Camera, home: Camera, time: Double) {
         let garden = Scenery.shared.garden
@@ -219,12 +257,19 @@ extension GraphicsContext {
         let origin = view.point(0, 0)
         context.translateBy(x: origin.x, y: origin.y)
         context.scaleBy(x: view.zoom, y: view.zoom)
-        for shape in garden.shapes {
-            let push = shape.kind == "e" ? Self.wind(shape.values[0], shape.values[1], time: time) : 0
-            context.fill(shape.path.offsetBy(dx: push, dy: 0), with: .color(Color(hex: shape.color)))
+        for leaf in garden.leaves {
+            let push = leaf.center.map { Self.wind($0.x, $0.y, time: time) } ?? 0
+            context.fill(leaf.path.offsetBy(dx: push, dy: 0), with: .color(leaf.color))
         }
+    }
+
+    /// Poucas folhas soltas atravessam a cena, na frente de tudo, cada uma no seu tempo.
+    func drawLeaves(home: Camera, time: Double) {
         guard time > 0 else { return }
-        // Poucas folhas soltas atravessam a cena, cada uma no seu tempo.
+        var context = self
+        let origin = home.point(0, 0)
+        context.translateBy(x: origin.x, y: origin.y)
+        context.scaleBy(x: home.zoom, y: home.zoom)
         for index in 0..<3 {
             let order = Double(index)
             let run = (time / (17 + order * 4) + order * 0.37).truncatingRemainder(dividingBy: 1)
@@ -250,5 +295,19 @@ extension GraphicsContext {
         let reach = 6 * max(0, min(1, (900 - y) / 110))
         let gust = 0.65 + 0.35 * sin(time * 0.45)
         return reach * gust * (sin(time * 1.4 + x * 0.012) + 0.3 * sin(time * 3.1 + x * 0.05))
+    }
+}
+
+/// Parte da cidade que não muda de um quadro para o outro.
+///
+/// Como é `Equatable`, o SwiftUI guarda o desenho pronto e não o refaz.
+struct StillCityView: View, Equatable {
+    enum Part { case sky, clouds, buildings }
+
+    let part: Part
+    let home: Camera
+
+    var body: some View {
+        Canvas { context, _ in context.drawPart(part, home: home) }
     }
 }

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import threading
 import time
 
@@ -14,11 +13,13 @@ from worklife.canvas import BASE_SIZE, Canvas, load_image
 from worklife.flow import GameFlow, Step
 from worklife.motion import ease_in_out, progress
 from worklife.scenes import SCENES, Scene
+from worklife.scenes.facade import FacadeScene
 from worklife.scenes.pause import PauseMenu
+from worklife.scenes.settings import SettingsMenu
+from worklife.screen import Pace, Screen
 from worklife.story import Chapter, load_story
 from worklife.ui import Button, ButtonGroup, scoreboard
 
-FRAME_RATE = 60
 MENU_Y = 48
 SCORE_X = 26 + theme.BUTTON_HEIGHT + 20
 
@@ -28,19 +29,17 @@ class Game:
         self.story = load_story()
         self.flow = GameFlow(len(self.story.chapters))
         self.fullscreen = False
-        # Sem allow_high_dpi, o macOS desenha metade dos pixels e amplia a
-        # imagem, o que deixa tudo serrilhado em telas Retina.
-        self.window = pygame.Window(self.story.title, size, resizable=True, allow_high_dpi=True)
-        self.canvas = Canvas(self.window.get_surface())
+        self.screen = Screen(self.story.title, size)
+        self.window = self.screen.window
+        self.canvas = Canvas(self.screen.surface)
         self.window.set_icon(load_image("icon"))
         self.audio = Audio()
         self.running = True
         self.clock = 0.0  # tempo contínuo, para nuvens e outros detalhes de fundo
         self.has_seen_opening = False
-        self._size = self._prepared = (0, 0)
-        self._settled = 0.0
+        self._prepared = (0, 0)
 
-        self.menu: PauseMenu | None = None
+        self.menu: PauseMenu | SettingsMenu | None = None
         self.menu_button = ButtonGroup()
         self.menu_button.buttons = [
             Button(
@@ -87,6 +86,15 @@ class Game:
         self.audio.play("tap")
         self.menu = None if self.menu else PauseMenu(self)
 
+    def open_settings(self) -> None:
+        self.audio.play("tap")
+        self.menu = SettingsMenu(self)
+
+    def start_from_menu(self) -> None:
+        self.audio.play("tap")
+        self.menu = None
+        self.advance()
+
     def toggle_mute(self) -> None:
         self.audio.toggle_mute()
         self.audio.play("tap")
@@ -108,6 +116,8 @@ class Game:
     def _handle_window(self, event: pygame.Event) -> bool:
         if event.type == pygame.QUIT:
             self.running = False
+        elif event.type == pygame.WINDOWDISPLAYCHANGED:
+            self.screen.measure()
         elif event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
             self.fullscreen = not self.fullscreen
             if self.fullscreen:
@@ -120,18 +130,15 @@ class Game:
 
     def _refresh_canvas(self) -> None:
         """Acompanha a janela, que pode mudar de tamanho a qualquer momento."""
-        surface = self.window.get_surface()
-        if surface.get_size() != self.canvas.surface.get_size():
-            self._previous = None
+        surface = self.screen.refresh()
         if surface is not self.canvas.surface:
+            self._previous = None
             self.canvas = Canvas(surface)
 
-    def _prepare_backgrounds(self, delta: float) -> None:
-        """Prepara todos os cenários em paralelo, quando a janela para de mudar de tamanho."""
+    def _prepare_backgrounds(self) -> None:
+        """Prepara os cenários em paralelo, só depois da abertura, para não disputar com ela."""
         size = self.canvas.surface.get_size()
-        self._settled = self._settled + delta if size == self._size else 0.0
-        self._size = size
-        if self._settled < 0.3 or self._prepared == size:
+        if not self.has_seen_opening or self._prepared == size:
             return
         self._prepared = size
         names = [*(chapter.background for chapter in self.story.chapters), "doorway"]
@@ -187,34 +194,21 @@ class Game:
             self.menu.draw(self.canvas)
 
     def run(self) -> None:
-        clock = pygame.time.Clock()
-        before = time.perf_counter()
+        FacadeScene(self).warm_up(self.canvas)
+        pace, before = Pace(), time.perf_counter()
         while self.running:
-            clock.tick(FRAME_RATE)
             now = time.perf_counter()
-            delta = steady(now - before)
+            delta = pace.step(now - before)
             before = now
             for event in pygame.event.get():
                 self.handle(event)
             self.update(delta)
             self.draw()
-            self._prepare_backgrounds(delta)
-            self.window.flip()
-
-
-def steady(elapsed: float) -> float:
-    """Tempo do quadro, arredondado para quadros inteiros da tela.
-
-    O relógio oscila 1 ou 2 ms a cada quadro, o que faria o cenário tremer ao
-    andar. O limite evita um salto quando a janela é arrastada ou congelada.
-    """
-    whole = max(1, round(elapsed * FRAME_RATE)) / FRAME_RATE
-    return min(whole if abs(elapsed - whole) < 0.004 else elapsed, 0.05)
+            self._prepare_backgrounds()
+            self.screen.present()
 
 
 def main() -> None:
-    # Troca a imagem junto com a atualização da tela, para não aparecer cortada.
-    os.environ.setdefault("SDL_RENDER_VSYNC", "1")
     pygame.init()
     Game().run()
     pygame.quit()

@@ -15,12 +15,12 @@ struct FacadeView: View {
     private static let walkFrom = window.minX - 92
 
     // Abertura, em segundos.
-    private static let walk = (start: 0.3, end: 3.0)
-    private static let open = (start: 3.9, end: 5.6)
-    private static let jump = (start: 4.55, end: 5.4)
-    private static let winkAt = 3.3
-    private static let titleAt = 5.35
-    private static let readyAt = 6.0
+    private static let walk = (start: 0.3, end: 2.3)
+    private static let open = (start: 3.2, end: 4.9)
+    private static let jump = (start: 3.85, end: 4.7)
+    private static let winkAt = 2.6
+    private static let titleAt = 4.65
+    private static let readyAt = 5.3
 
     // Queda.
     private static let slip = 0.95
@@ -48,9 +48,7 @@ struct FacadeView: View {
             // As nuvens seguem um relógio próprio, que não recomeça na queda.
             let clouds = reduceMotion ? 0 : Date.now.timeIntervalSince(opened)
             ZStack {
-                Canvas { context, _ in
-                    context.drawCity(camera: camera, home: home, time: clouds)
-                }
+                city(camera, time: clouds)
                 if !isFalling, time < Self.open.end { windowScene(camera, time: time) }
                 Canvas { context, _ in context.drawGarden(camera: camera, home: home, time: clouds) }
                 if isFalling {
@@ -60,6 +58,12 @@ struct FacadeView: View {
                 } else {
                     title(camera, sign: sign, time: time)
                     adinha(camera, time: time)
+                    if time >= Self.open.end {
+                        Canvas { context, _ in context.drawLeaves(home: home, time: clouds) }
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    settingsButton(time: time)
                 }
             }
             .at(Self.slip, time: isFalling ? time : 0) { game.audio.play(.fall) }
@@ -108,6 +112,19 @@ struct FacadeView: View {
 
     private func opening(at time: Double) -> Double {
         Motion.easeInOut(Motion.progress(time, from: Self.open.start, lasting: Self.open.end - Self.open.start))
+    }
+
+    // MARK: - Cidade
+
+    /// Embaixo fica a cidade da tela inicial, já pronta, onde só as nuvens se movem.
+    /// Enquanto a câmera anda, outra cidade é desenhada por cima.
+    @ViewBuilder
+    private func city(_ camera: Camera, time: Double) -> some View {
+        StillCityView(part: .sky, home: home).equatable()
+        let isStill = abs(camera.zoom / home.zoom - 1) < 1e-6
+        if isStill { Canvas { context, _ in context.drawPart(.clouds, home: home, time: time) } }
+        StillCityView(part: .buildings, home: home).equatable()
+        if !isStill { Canvas { context, _ in context.drawCity(camera: camera, home: home, time: time) } }
     }
 
     // MARK: - Janela
@@ -180,6 +197,21 @@ struct FacadeView: View {
             .accessibilityLabel(game.story.title)
             .accessibilityAddTraits(.isHeader)
             startButton(camera, time: time)
+        }
+    }
+
+    /// Fica no canto da pausa, onde os outros menus também se abrem.
+    @ViewBuilder
+    private func settingsButton(time: Double) -> some View {
+        if time >= Self.readyAt {
+            IconButton(icon: "gearshape.fill", label: game.story.ui.settings) {
+                game.audio.play(.tap)
+                game.setSettings(shown: true)
+            }
+            .padding(.leading, stage.controlInset.width)
+            .padding(.top, stage.controlInset.height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .transition(.opacity)
         }
     }
 

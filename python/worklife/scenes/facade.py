@@ -12,11 +12,11 @@ import math
 import pygame
 
 from worklife import adinha, theme
-from worklife.canvas import WORLD_SIZE, Canvas
+from worklife.canvas import CLEAR, WORLD_SIZE, Canvas
 from worklife.flow import Step
 from worklife.motion import Gait, ease_in, ease_in_out, ease_out, lerp, progress, spring
 from worklife.paths import RESOURCES
-from worklife.scenery import Camera, draw_city, draw_garden, draw_room, prepare
+from worklife.scenery import Camera, draw_city, draw_garden, draw_leaves, draw_room
 from worklife.scenes.base import Scene
 from worklife.ui import Button
 
@@ -26,14 +26,15 @@ LEDGE = (CENTER, 433)  # onde a adinha fica, no palco do letreiro
 START = pygame.FRect(CENTER - 158, 468, 316, 112)
 ADINHA_HEIGHT = 154
 WALK_FROM = WINDOW.x - 92
+_close_up_cache: dict = {}
 
 # Abertura, em segundos.
-WALK_START, WALK_END = 0.3, 3.0
-OPEN_START, OPEN_END = 3.9, 5.6
-JUMP_START, JUMP_END = 4.55, 5.4
-WINK_AT = 3.3
-TITLE_AT = 5.35
-READY_AT = 6.0
+WALK_START, WALK_END = 0.3, 2.3
+OPEN_START, OPEN_END = 3.2, 4.9
+JUMP_START, JUMP_END = 3.85, 4.7
+WINK_AT = 2.6
+TITLE_AT = 4.65
+READY_AT = 5.3
 
 # Queda.
 SLIP, FALL_END, IRIS_START, FALL_DONE = 0.95, 2.05, 2.5, 3.15
@@ -97,13 +98,35 @@ class FacadeScene(Scene):
 
     # ------------------------------------------------------------------ janela
 
+    def warm_up(self, canvas: Canvas) -> None:
+        """Desenha uma vez o que é caro, antes da abertura, para nada engasgar depois."""
+        for self.time in (0, WALK_END, OPEN_END, READY_AT):
+            self.draw(canvas)
+
+    def _close_up(self, canvas: Canvas, camera: Camera) -> pygame.Surface:
+        """Parede e sala vistas de perto: não mudam enquanto a câmera está parada."""
+        size = canvas.surface.get_size()
+        if _close_up_cache.get("size") != size:
+            draw_city(canvas, camera, self._title_camera(canvas), 0)
+            pane = camera.rect(WINDOW)
+            x, y = canvas.px(pane.x), canvas.px(pane.y)
+            canvas.surface.set_clip(x, y, canvas.px(pane.right) - x, canvas.px(pane.bottom) - y)
+            draw_room(canvas, camera)
+            canvas.surface.set_clip(None)
+            _close_up_cache.update(size=size, image=canvas.surface.copy())
+        return _close_up_cache["image"]
+
     def _draw_window_scene(self, canvas: Canvas, camera: Camera) -> None:
         """A adinha passando atrás do vidro, sem aparecer por inteiro."""
         pane = camera.rect(WINDOW)
         x, y = canvas.px(pane.x), canvas.px(pane.y)
         area = pygame.Rect(x, y, canvas.px(pane.right) - x, canvas.px(pane.bottom) - y)
-        canvas.surface.set_clip(area)
-        draw_room(canvas, camera)
+        if self.time < OPEN_START:
+            canvas.surface.blit(self._close_up(canvas, camera), (0, 0))
+            canvas.surface.set_clip(area)
+        else:
+            canvas.surface.set_clip(area)
+            draw_room(canvas, camera)
 
         height = ADINHA_HEIGHT * camera.zoom
         travelled, phase, stride = self.gait.at(self.time)
@@ -130,13 +153,20 @@ class FacadeScene(Scene):
 
     def draw(self, canvas: Canvas) -> None:
         camera, home = self._camera(canvas), self._title_camera(canvas)
-        prepare(home)
-        draw_city(canvas, camera, home, self.game.clock)
+        if self.falling or self.time >= OPEN_START:
+            draw_city(canvas, camera, home, self.game.clock)
         if self.falling:
             self._draw_title(canvas, camera, 1 - progress(self.time, SLIP, 0.35))
             draw_garden(canvas, camera, home, self.game.clock)
             self._draw_fall(canvas, camera)
             return
+        self._draw_front(canvas, camera, home)
+        # As folhas passam na frente de tudo, com a cidade já aberta.
+        if self.time >= OPEN_END:
+            draw_leaves(canvas, home, self.game.clock)
+
+    def _draw_front(self, canvas: Canvas, camera: Camera, home: Camera) -> None:
+        """Janela, copas, título e adinha, de trás para a frente."""
         if self.time < OPEN_END:
             self._draw_window_scene(canvas, camera)
         draw_garden(canvas, camera, home, self.game.clock)
@@ -209,7 +239,18 @@ class FacadeScene(Scene):
             still.draw(canvas, False, self.falling and self.time < 0.15, False)
             return
         if not self.controls.buttons:
-            self.controls.buttons = [Button(rect, self._press_start, self.story.ui["start"])]
+            side = theme.BUTTON_HEIGHT
+            settings = Button(
+                pygame.FRect(26, 48, side, side),
+                self.game.open_settings,
+                style="square",
+                color=theme.AMBER,
+                icon="settings",
+            )
+            self.controls.buttons = [
+                Button(rect, self._press_start, self.story.ui["start"]),
+                settings,
+            ]
         self.controls.buttons[0].rect = rect
         self.controls.buttons[0].size = rect.height * 0.46
         self.controls.draw(canvas)
@@ -267,7 +308,7 @@ _logo_cache: dict[int, pygame.Surface] = {}
 
 def _pygame_logo(width: int) -> pygame.Surface:
     if width not in _logo_cache:
-        logo = pygame.image.load(RESOURCES / "pygamePowered.png").convert_alpha()
+        logo = pygame.image.load(RESOURCES / "pygamePowered.png").convert(CLEAR)
         size = width, round(width * logo.get_height() / logo.get_width())
         _logo_cache.clear()
         _logo_cache[width] = pygame.transform.smoothscale(logo, size)

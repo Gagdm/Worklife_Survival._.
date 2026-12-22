@@ -1,4 +1,5 @@
 import CoreText
+import os
 import SwiftUI
 import UIKit
 
@@ -6,6 +7,9 @@ import UIKit
 enum SharedAssets {
     // NSCache já é segura entre threads.
     nonisolated(unsafe) private static let cache = NSCache<NSString, UIImage>()
+
+    // Os cenários ficam fora do NSCache, que pode descartá-los no meio da caminhada.
+    private static let backdrops = OSAllocatedUnfairLock<[String: UIImage]>(initialState: [:])
 
     static func url(_ path: String) -> URL {
         Bundle.main.bundleURL.appending(path: "shared/\(path)")
@@ -29,8 +33,8 @@ enum SharedAssets {
 
     /// Cenário reduzido uma única vez para o tamanho exato da tela.
     static func backdrop(_ name: String, size: CGSize, scale: CGFloat) -> UIImage {
-        let key = "\(name)@\(size.width)x\(size.height)x\(scale)" as NSString
-        if let cached = cache.object(forKey: key) { return cached }
+        let key = "\(name)@\(size.width)x\(size.height)x\(scale)"
+        if let cached = backdrops.withLock({ $0[key] }) { return cached }
         guard let original = UIImage(contentsOfFile: url("images/backgrounds/\(name).webp").path()) else {
             assertionFailure("Cenário ausente: \(name)")
             return UIImage()
@@ -39,11 +43,17 @@ enum SharedAssets {
         format.scale = scale
         format.opaque = true
         format.preferredRange = .standard
-        let ready = UIGraphicsImageRenderer(size: size, format: format).image { context in
+        let drawn = UIGraphicsImageRenderer(size: size, format: format).image { context in
             context.cgContext.interpolationQuality = .high
             original.draw(in: CGRect(origin: .zero, size: size))
         }
-        cache.setObject(ready, forKey: key)
+        // Já no formato da tela, para não ser convertida quando aparecer.
+        let ready = drawn.preparingForDisplay() ?? drawn
+        backdrops.withLock { stored in
+            // Quando a tela muda de tamanho, os cenários antigos saem da memória.
+            stored = stored.filter { $0.value.size == size }
+            stored[key] = ready
+        }
         return ready
     }
 
@@ -51,7 +61,10 @@ enum SharedAssets {
     /// quando a próxima sala aparece.
     static func prepareBackdrops(_ names: [String], size: CGSize, scale: CGFloat) async {
         await Task.detached(priority: .utility) {
-            for name in names { _ = backdrop(name, size: size, scale: scale) }
+            for name in names {
+                _ = backdrop(name, size: size, scale: scale)
+                try? await Task.sleep(for: .milliseconds(200)) // um de cada vez, com folga
+            }
         }.value
     }
 

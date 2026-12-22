@@ -7,6 +7,7 @@ real da janela, então o jogo se adapta a qualquer resolução sem esticar a art
 from __future__ import annotations
 
 import math
+import time
 from collections.abc import Sequence
 from functools import lru_cache
 
@@ -24,10 +25,15 @@ _FONTS = {
 }
 
 
+# O formato da tela: copiar entre superfícies iguais é bem mais rápido.
+OPAQUE = pygame.Surface((1, 1), depth=32)
+CLEAR = pygame.Surface((1, 1), pygame.SRCALPHA)
+
+
 @lru_cache(maxsize=24)
 def load_image(name: str) -> pygame.Surface:
     image = pygame.image.load(SHARED / "images" / f"{name}.webp")
-    return image.convert_alpha()
+    return image.convert(CLEAR)
 
 
 @lru_cache(maxsize=48)
@@ -42,7 +48,7 @@ def background_image(name: str, width: int, height: int) -> pygame.Surface:
     Tem um cache só dele: os muitos tamanhos da adinha expulsavam os cenários do
     outro, e refazer um deles no meio da caminhada travava o jogo.
     """
-    image = pygame.image.load(SHARED / "images" / "backgrounds" / f"{name}.webp").convert()
+    image = pygame.image.load(SHARED / "images" / "backgrounds" / f"{name}.webp").convert(OPAQUE)
     return pygame.transform.smoothscale(image, (width, height))
 
 
@@ -286,6 +292,7 @@ class Canvas:
         """Deixa os cenários prontos antes de a adinha chegar a eles."""
         for name in names:
             background_image(name, *self._background_size()[2])
+            time.sleep(0.2)  # deixa o jogo respirar entre um e outro
 
     def background(
         self, name: str, offset_x: float = 0, dim: tuple | None = None, amount: float = 0
