@@ -83,6 +83,7 @@ struct Story: Decodable {
         let menu: String
         let back: String
         let restart: String
+        let home: String
         let mute: String
         let unmute: String
         let skip: String

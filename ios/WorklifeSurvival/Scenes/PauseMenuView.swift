@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Menu de pausa: Voltar, Reiniciar e Mudo.
+/// Menu de pausa: Continuar, Reiniciar, Início e som.
 struct PauseMenuView: View {
     @Environment(GameModel.self) private var game
     @Environment(\.interfaceScale) private var scale
@@ -19,7 +19,7 @@ struct PauseMenuView: View {
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 22 * scale) {
-                    TileButton(title: ui.back, icon: "play.fill", color: Theme.green) {
+                    TileButton(title: ui.continue, icon: "play.fill", color: Theme.green) {
                         game.audio.play(.tap)
                         game.setPaused(false)
                     }
@@ -28,6 +28,10 @@ struct PauseMenuView: View {
                     ) {
                         game.audio.play(.tap)
                         game.restart()
+                    }
+                    TileButton(title: ui.home, icon: "house.fill", color: Theme.amber, ink: Theme.ink) {
+                        game.audio.play(.tap)
+                        game.goHome()
                     }
                     TileButton(
                         title: isMuted ? ui.unmute : ui.mute,

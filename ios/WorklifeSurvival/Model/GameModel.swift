@@ -9,6 +9,8 @@ final class GameModel {
     let audio = AudioPlayer()
     private(set) var flow: GameFlow
     private(set) var isPaused = false
+    /// Muda quando a partida é abandonada, para todas as cenas recomeçarem do zero.
+    private(set) var round = 0
     /// Configurações da tela inicial. O jogo só para no menu de pausa.
     private(set) var showsSettings = false
     /// Quem já viu a abertura na janela vai direto para o título.
@@ -40,8 +42,11 @@ final class GameModel {
     }
 
     func restart() {
-        isPaused = false
-        change { $0.restart() }
+        leave { $0.restart() }
+    }
+
+    func goHome() {
+        leave { $0.goHome() }
     }
 
     func setPaused(_ paused: Bool) {
@@ -52,6 +57,14 @@ final class GameModel {
     func setSettings(shown: Bool) {
         guard flow.step == .title || !shown else { return }
         withAnimation(.easeOut(duration: 0.2)) { showsSettings = shown }
+    }
+
+    /// Abandona a partida pelo menu. A cena antiga sai na hora: se sumisse aos poucos,
+    /// mostraria a primeira mensagem do jogo, porque os meses já voltaram ao começo.
+    private func leave(_ update: (inout GameFlow) -> Void) {
+        round += 1
+        change(update)
+        withAnimation(.easeOut(duration: 0.2)) { isPaused = false }
     }
 
     private func change(_ update: (inout GameFlow) -> Void) {

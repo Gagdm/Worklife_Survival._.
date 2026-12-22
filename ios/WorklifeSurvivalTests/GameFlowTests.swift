@@ -134,6 +134,17 @@ struct SceneryTests {
         return swapped
     }
 
+    @Test func pauseMenuExits() {
+        // Reiniciar começa outra partida na hora; Início volta à tela inicial.
+        var flow = GameFlow(chapterCount: 4)
+        while flow.step != .question { flow.advance() }
+        flow.choose(1)
+        flow.restart()
+        #expect(flow.step == .premise && flow.chapter == 0 && flow.choices.isEmpty)
+        flow.goHome()
+        #expect(flow.step == .title && flow.choices.isEmpty)
+    }
+
     @Test func everyOptionOrderCanHappen() {
         // São 16 sequências em quatro meses, e nenhuma se repete na partida seguinte.
         var flow = GameFlow(chapterCount: 4)

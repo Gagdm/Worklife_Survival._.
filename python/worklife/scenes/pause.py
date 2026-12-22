@@ -1,4 +1,4 @@
-"""Menu de pausa: Voltar, Reiniciar e Mudo."""
+"""Menu de pausa: Continuar, Reiniciar, Início e som."""
 
 from __future__ import annotations
 
@@ -24,16 +24,18 @@ class PauseMenu:
         blank = pygame.FRect(0, 0, 1, 1)
         self.controls = ButtonGroup()
         self.controls.buttons = [
-            Button(blank.copy(), game.toggle_pause, self.ui["back"], "tile", icon="play"),
+            Button(blank.copy(), game.toggle_pause, self.ui["continue"], "tile", icon="play"),
             Button(
                 blank.copy(), game.restart, self.ui["restart"], "tile", theme.AMBER, icon="restart"
             ),
+            Button(blank.copy(), game.go_home, self.ui["home"], "tile", theme.AMBER, icon="home"),
             Button(blank.copy(), game.toggle_mute, "", "tile", theme.RED),
         ]
 
     def draw(self, canvas: Canvas) -> None:
         canvas.fill(theme.INK, 0.5)
-        width = TILE * 3 + GAP * 2 + 80
+        count = len(self.controls.buttons)
+        width = TILE * count + GAP * (count - 1) + 80
         rect = pygame.FRect(0, 0, width, TILE + 172)
         rect.center = canvas.width / 2, canvas.height / 2
         plate(canvas, rect, 34, theme.PAPER, 10)
@@ -42,7 +44,7 @@ class PauseMenu:
         )
 
         muted = self.game.audio.muted
-        sound = self.controls.buttons[2]
+        sound = self.controls.buttons[-1]
         sound.label = self.ui["unmute" if muted else "mute"]
         sound.icon = "sound" if muted else "muted"
         for index, button in enumerate(self.controls.buttons):

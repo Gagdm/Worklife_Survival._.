@@ -60,7 +60,7 @@ def test_full_playthrough(game, choice):
     assert game.flow.step is Step.TITLE
 
 
-def test_pause_freezes_and_restart_returns_to_title(game):
+def test_pause_menu_freezes_restarts_and_goes_home(game):
     while game.flow.step is not Step.PREMISE:
         game.advance()
     run(game, 0.5)
@@ -69,10 +69,19 @@ def test_pause_freezes_and_restart_returns_to_title(game):
     run(game, 0.5)
     assert game.menu and game.scene.time == frozen
 
-    game.menu.controls.buttons[2].action()
+    game.menu.controls.buttons[3].action()
     assert game.audio.muted
     game.menu.controls.buttons[1].action()
+    assert game.menu is None and game.flow.step is Step.PREMISE and game.scene.time == 0
+
+    game.toggle_pause()
+    game.draw()
+    game.menu.controls.buttons[2].action()
     assert game.menu is None and game.flow.step is Step.TITLE
+    run(game, 7)
+    game.scene.controls.buttons[0].action()
+    run(game, 4)
+    assert game.flow.step is Step.PREMISE
 
 
 def test_tap_skips_the_splash(game):

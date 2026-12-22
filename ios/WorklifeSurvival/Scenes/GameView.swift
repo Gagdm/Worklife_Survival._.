@@ -24,6 +24,8 @@ struct GameView: View {
             ZStack(alignment: .topLeading) {
                 if game.flow.step == .studio { glassWarmUp }
                 scene(stage)
+                    .id(game.round)
+                    .transition(.identity)
                     .frame(width: stage.size.width, height: stage.size.height)
                     .clipped()
                     .disabled(isCovered)

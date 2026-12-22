@@ -84,8 +84,15 @@ class Game:
         self._enter_step()
 
     def restart(self) -> None:
+        self.audio.play("tap")
         self.menu = None
         self.flow.restart()
+        self._enter_step()
+
+    def go_home(self) -> None:
+        self.audio.play("tap")
+        self.menu = None
+        self.flow.go_home()
         self._enter_step()
 
     def toggle_pause(self) -> None:

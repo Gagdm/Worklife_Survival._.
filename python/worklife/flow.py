@@ -79,7 +79,7 @@ class GameFlow:
             self.chapter += 1
             self.step = Step.BRIEFING
         elif self.step is Step.CREDITS:
-            self.restart()
+            self.go_home()
         elif self.step in _NEXT:
             self.step = _NEXT[self.step]
 
@@ -88,9 +88,14 @@ class GameFlow:
             self.choices.append(option)
             self.step = Step.OUTCOME
 
-    def restart(self) -> None:
+    def go_home(self) -> None:
         """Volta à tela inicial, sem repetir as animações de abertura."""
+        self.restart()
         self.step = Step.TITLE
+
+    def restart(self) -> None:
+        """Começa outra partida na hora, a partir da chegada ao escritório."""
+        self.step = Step.PREMISE
         self.chapter = 0
         self.choices = []
         self._shuffle()

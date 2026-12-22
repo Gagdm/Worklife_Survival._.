@@ -37,6 +37,13 @@ def icon(canvas: Canvas, name: str, x: float, y: float, size: float, color: tupl
         canvas.polygon(
             around(x, y + h * 0.06, [(0.1, -0.62), (0.94, -1.02), (0.98, -0.1)], h), color
         )
+    elif name == "home":
+        roof = [(0, -0.92), (1.02, 0.02), (0.82, 0.24), (0, -0.52), (-0.82, 0.24), (-1.02, 0.02)]
+        canvas.polygon(around(x, y, roof, h), color)
+        # A casa, com o vão da porta.
+        house = [(0, -0.32), (0.66, 0.28), (0.66, 0.86), (0.2, 0.86), (0.2, 0.34)]
+        mirrored = [(-across, down) for across, down in reversed(house[1:])]
+        canvas.polygon(around(x, y, house + mirrored, h), color)
     elif name == "settings":
         # Engrenagem de oito dentes: um anel com barras em volta.
         tooth = [(0.5, -0.2), (0.98, -0.15), (0.98, 0.15), (0.5, 0.2)]

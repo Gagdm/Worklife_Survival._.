@@ -60,7 +60,7 @@ struct GameFlow: Equatable {
             step = .briefing
         case .leave: step = .ending
         case .ending: step = .credits
-        case .credits: restart()
+        case .credits: goHome()
         }
     }
 
@@ -71,8 +71,14 @@ struct GameFlow: Equatable {
     }
 
     /// Volta à tela inicial, sem repetir as animações de abertura.
-    mutating func restart() {
+    mutating func goHome() {
+        restart()
         step = .title
+    }
+
+    /// Começa outra partida na hora, a partir da chegada ao escritório.
+    mutating func restart() {
+        step = .premise
         chapter = 0
         choices = []
         swapped = Self.shuffle(chapterCount, after: swapped)

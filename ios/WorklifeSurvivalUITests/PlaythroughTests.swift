@@ -42,13 +42,33 @@ final class PlaythroughTests: XCTestCase {
         app.buttons["Menu"].tap()
         XCTAssertTrue(app.buttons["Reiniciar"].waitForExistence(timeout: 5))
         capture("menu", after: 0.5)
-        app.buttons["Voltar"].tap()
+        app.buttons["Continuar"].tap()
 
         let replay = app.buttons["Jogar de novo"]
         XCTAssertTrue(replay.waitForExistence(timeout: 8))
         capture("creditos", after: 0.5)
         replay.tap()
         XCTAssertTrue(start.waitForExistence(timeout: 8))
+    }
+
+    /// Reiniciar recomeça na chegada, e Início leva à tela inicial, de onde dá para jogar.
+    @MainActor
+    func testPauseMenuLeavesTheGame() {
+        let start = app.buttons["Start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 40))
+        Thread.sleep(forTimeInterval: 1.5)
+        start.tap()
+        for exit in ["Reiniciar", "Início"] {
+            tapContinue(naming: "chegada", timeout: 15)
+            tapContinue(naming: "situacao")
+            XCTAssertTrue(app.buttons["option-0"].waitForExistence(timeout: 8))
+            app.buttons["Menu"].tap()
+            XCTAssertTrue(app.buttons[exit].waitForExistence(timeout: 5))
+            app.buttons[exit].tap()
+        }
+        XCTAssertTrue(start.waitForExistence(timeout: 8))
+        start.tap()
+        tapContinue(naming: "chegada-de-novo", timeout: 15)
     }
 
     private func tapContinue(naming name: String, timeout: TimeInterval = 10, settle: TimeInterval = 0.8) {
