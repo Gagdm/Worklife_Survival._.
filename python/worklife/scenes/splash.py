@@ -110,7 +110,7 @@ class StudioScene(Scene):
         size = self.LETTER
         studio = self.story.studio
         letters = [*studio["before"], None, *studio["after"]]
-        slot = 150  # espaço da maçã no lugar da letra "a"
+        slot = 134  # espaço da maçã no lugar da letra "a"
         widths = [
             canvas.text_size(letter, size, "display")[0] + 15 if letter else slot
             for letter in letters
@@ -143,12 +143,19 @@ class StudioScene(Scene):
 
         merge = ease_in_out(progress(self.time, self.MERGE, 0.55))
         fall = ease_in(progress(self.time, 0, self.DROP))
-        box = lerp(400, 190, merge)
+        box = lerp(400, 160, merge)
         # O desenho ocupa 84% do quadro; a base da maçã encosta na água.
-        y = lerp(-260, horizon - box * 0.42 + 12, fall)
+        # Depois que o nome se forma, ela boia no mesmo ritmo das letras vizinhas.
+        float_in = progress(self.time, self.MERGE + 0.4, 0.6)
+        hop = 5 * math.sin(self.time * 2.4 - 4 * 0.8) * float_in
+        y = lerp(-260, horizon - box * 0.42 + lerp(12, 3, merge), fall) + hop
         x = lerp(middle, apple_x, merge)
         frame = int(max(0, self.time - self.DROP) * FRAME_RATE * 1.25)
+        # Como as letras, só aparece a parte acima da linha do mar.
+        water = canvas.px(horizon + (1 - merge) * 60) + 1
+        canvas.surface.set_clip((0, 0, canvas.surface.get_width(), water))
         draw_frame(canvas, "apple", min(self.LAST_FRAME, frame), x, y, box)
+        canvas.surface.set_clip(None)
 
     def skip(self) -> None:
         self.game.advance()

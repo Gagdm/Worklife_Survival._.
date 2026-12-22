@@ -23,7 +23,7 @@ struct StudioSplashView: View {
         Color(110, 184, 48), Color(46, 158, 224), Color(128, 78, 190),
     ]
     private static let letterSize: CGFloat = 158
-    private static let appleSlot: CGFloat = 150 // espaço da maçã no lugar da letra "a"
+    private static let appleSlot: CGFloat = 134 // espaço da maçã no lugar da letra "a"
 
     @Environment(GameModel.self) private var game
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -143,16 +143,23 @@ struct StudioSplashView: View {
 
         let merge = Motion.easeInOut(Motion.progress(time, from: Self.merge, lasting: 0.55))
         let fall = Motion.easeIn(Motion.progress(time, from: 0, lasting: Self.drop))
-        let box = Motion.lerp(400, 190, merge)
+        let box = Motion.lerp(400, 160, merge)
         let frame = Int(max(0, time - Self.drop) * 30 * 1.25)
+        // Depois que o nome se forma, ela boia no mesmo ritmo das letras vizinhas.
+        let floating = Motion.progress(time, from: Self.merge + 0.4, lasting: 0.6)
+        let hop = 5 * sin(time * 2.4 - Double(before.count) * 0.8) * floating
         // O desenho ocupa 84% do quadro; a base da maçã encosta na água.
+        let rest = horizon - box * 0.42 + Motion.lerp(12, 3, merge)
         let center = CGPoint(
-            x: Motion.lerp(middle, slot, merge), y: Motion.lerp(-260, horizon - box * 0.42 + 12, fall)
+            x: Motion.lerp(middle, slot, merge), y: Motion.lerp(-260, rest, fall) + hop
         )
         let picture = frame < Self.lastFrame
             ? apple.image(frame)
             : SharedAssets.image("animations/apple/057", height: box * stage.unit)
-        context.draw(
+        // Como as letras, só aparece a parte acima da linha do mar.
+        var air = context
+        air.clip(to: Path(CGRect(x: 0, y: -400, width: area.width, height: 400 + horizon + (1 - merge) * 60)))
+        air.draw(
             picture, in: CGRect(x: center.x - box / 2, y: center.y - box / 2, width: box, height: box)
         )
     }
