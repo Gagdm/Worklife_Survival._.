@@ -26,6 +26,8 @@ LEDGE = (CENTER, 433)  # onde a adinha fica, no palco do letreiro
 START = pygame.FRect(CENTER - 158, 468, 316, 112)
 ADINHA_HEIGHT = 154
 WALK_FROM = WINDOW.x - 92
+SETTINGS = pygame.FRect(26, 48, theme.BUTTON_HEIGHT, theme.BUTTON_HEIGHT)
+TITLE_GAP = 22  # respiro entre o botão de configurações e o título
 _close_up_cache: dict = {}
 
 # Abertura, em segundos.
@@ -196,6 +198,14 @@ class FacadeScene(Scene):
                     "happy" if happy else "normal",
                 )
 
+    def title_size(self, canvas: Canvas) -> float:
+        """Maior letra que cabe entre o botão de configurações e o mesmo espaço à direita."""
+        size = 118 * self._title_camera(canvas).zoom
+        # O contorno passa um pouco da largura das letras.
+        width = canvas.text_size(self.story.title, size, "display")[0] + size * 0.13
+        free = canvas.width - 2 * (SETTINGS.right + TITLE_GAP)
+        return size * min(1, free / width)
+
     def _draw_title(self, canvas: Canvas, camera: Camera, alpha: float) -> None:
         time = READY_AT if self.falling else self.time
         show = progress(time, TITLE_AT, 0.55)
@@ -203,8 +213,10 @@ class FacadeScene(Scene):
             return
         middle = camera.point(CENTER, 0)[0]
         # Tamanho fixo: redesenhar as letras a cada quadro do zoom custa caro.
-        size = 118 * self._title_camera(canvas).zoom
-        top = camera.point(0, 26)[1] - (1 - spring(show)) * 90
+        natural = 118 * self._title_camera(canvas).zoom
+        size = self.title_size(canvas)
+        # Se ele encolher, continua no meio da faixa que ocuparia.
+        top = camera.point(0, 26)[1] + (natural - size) / 2 - (1 - spring(show)) * 90
         canvas.sign_text(
             self.story.title,
             middle,
@@ -239,9 +251,8 @@ class FacadeScene(Scene):
             still.draw(canvas, False, self.falling and self.time < 0.15, False)
             return
         if not self.controls.buttons:
-            side = theme.BUTTON_HEIGHT
             settings = Button(
-                pygame.FRect(26, 48, side, side),
+                SETTINGS.copy(),
                 self.game.open_settings,
                 style="square",
                 color=theme.AMBER,

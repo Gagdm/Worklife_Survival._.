@@ -40,6 +40,12 @@ struct Sign {
         (path, width) = Lettering.outline(text, size: size)
     }
 
+    /// Maior letreiro que cabe em `limit`, contando o contorno, sem passar de `size`.
+    init(_ text: String, size: CGFloat, fitting limit: CGFloat) {
+        let full = Lettering.outline(text, size: size).width + size * 0.11
+        self.init(text, size: size * min(1, max(0.1, limit / full)))
+    }
+
     /// Desenha centralizado em `x`, com as letras apoiadas em `baseline`.
     func draw(in context: GraphicsContext, x: CGFloat, baseline: CGFloat, color: Color, ink: Color) {
         var context = context

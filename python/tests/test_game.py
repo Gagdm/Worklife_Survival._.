@@ -4,6 +4,7 @@ import pytest
 from worklife.app import Game
 from worklife.canvas import Canvas, _wrap
 from worklife.flow import Step
+from worklife.scenes.facade import SETTINGS, FacadeScene
 
 FRAME = 1 / 20
 
@@ -134,3 +135,13 @@ def test_settings_show_the_credits():
     assert not game.menu.credits
     game.menu.controls.buttons[0].action()
     assert (game.menu, game.flow.step) == (None, Step.FALL)
+
+
+@pytest.mark.parametrize("size", [(1280, 800), (1000, 700), (1400, 600), (900, 900), (2400, 900)])
+def test_title_stays_clear_of_the_settings_button(size):
+    pygame.init()
+    game = Game(size)
+    canvas = game.canvas
+    letters = FacadeScene(game).title_size(canvas)
+    width = canvas.text_size(game.story.title, letters, "display")[0] + letters * 0.13
+    assert (canvas.width - width) / 2 > SETTINGS.right + 15

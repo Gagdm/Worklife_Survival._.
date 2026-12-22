@@ -42,7 +42,7 @@ struct FacadeView: View {
     private var isFalling: Bool { game.flow.step == .fall }
 
     var body: some View {
-        let sign = Sign(game.story.title, size: 118 * home.zoom)
+        let sign = Sign(game.story.title, size: 118 * home.zoom, fitting: stage.titleWidth)
         SceneTimeline(clock: clock) { time in
             let camera = camera(at: time)
             // As nuvens seguem um relógio próprio, que não recomeça na queda.
@@ -184,7 +184,9 @@ struct FacadeView: View {
         let show = Motion.progress(time, from: Self.titleAt, lasting: 0.55)
         if show > 0 {
             // 97% da altura da letra: distância do topo até a linha de base.
-            let baseline = camera.point(0, 26).y - (1 - Motion.spring(show)) * 90 * home.zoom + sign.size * 0.97
+            // Se ele encolher para não encostar no botão, continua no meio da faixa que ocuparia.
+            let top = camera.point(0, 26).y + (118 * home.zoom - sign.size) / 2
+            let baseline = top - (1 - Motion.spring(show)) * 90 * home.zoom + sign.size * 0.97
             Canvas { context, _ in
                 sign.draw(
                     in: context, x: camera.point(Self.axis, 0).x, baseline: baseline,

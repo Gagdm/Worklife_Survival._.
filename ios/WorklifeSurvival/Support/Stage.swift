@@ -21,6 +21,10 @@ struct Stage: Equatable {
     }
     /// Espaço entre o botão de pausa, o placar e a plaquinha do mês.
     static let controlGap: CGFloat = 20
+    /// Largura livre no meio do topo: desconta o botão do canto e o mesmo espaço à direita.
+    var titleWidth: CGFloat {
+        size.width - 2 * (max(controlInset.width, insets.trailing) + (Theme.buttonHeight + Self.controlGap) * interface)
+    }
     var ground: CGFloat { size.height * Self.groundRatio }
 }
 
