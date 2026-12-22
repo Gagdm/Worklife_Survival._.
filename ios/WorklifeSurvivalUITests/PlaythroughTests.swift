@@ -12,7 +12,7 @@ final class PlaythroughTests: XCTestCase {
     }
 
     func testFullPlaythrough() {
-        for _ in 1...7 { capture("abertura", after: 1.2) }
+        for _ in 1...14 { capture("abertura", after: 0.7) }
 
         let start = app.buttons["Start"]
         XCTAssertTrue(start.waitForExistence(timeout: 25))

@@ -1,4 +1,5 @@
 import Testing
+import UIKit
 @testable import WorklifeSurvival
 
 struct GameFlowTests {
@@ -52,7 +53,7 @@ struct StoryTests {
         for chapter in story.chapters {
             #expect(chapter.options.count == 2)
             #expect(chapter.options.filter(\.correct).count == 1)
-            let image = SharedAssets.url("images/backgrounds/\(chapter.background).png")
+            let image = SharedAssets.url("images/backgrounds/\(chapter.background).webp")
             #expect((try? image.checkResourceIsReachable()) == true)
         }
     }
@@ -61,5 +62,37 @@ struct StoryTests {
         let chapter = try #require(try Story.load().chapters.first)
         #expect(chapter.outcome(for: 0).headline == chapter.wrong.headline)
         #expect(chapter.outcome(for: 1).headline == chapter.correct.headline)
+    }
+}
+
+struct WalkTests {
+    /// No apoio, o pé recua exatamente o que o corpo avança.
+    @Test func plantedFootDoesNotSlide() {
+        let step = 0.01
+        for phase in stride(from: 0, to: Footstep.stance - step, by: step) {
+            let before = Footstep.position(phase: phase, stride: 1).advance
+            let after = Footstep.position(phase: phase + step, stride: 1).advance
+            #expect(abs((before - after) / 390 - Footstep.cycle * step) < 1e-9)
+        }
+    }
+
+    @Test func gaitCoversTheDistance() {
+        let gait = Gait(distance: 800, duration: 3.5, cycle: 200, start: 0.5)
+        #expect(gait.at(0).distance == 0)
+        #expect(abs(gait.at(10).distance - 800) < 1e-6)
+    }
+}
+
+struct SceneryTests {
+    @Test func cityHasLayersFromFarToNear() {
+        let depths = Scenery.shared.city.map(\.depth)
+        #expect(depths.count > 5)
+        #expect(depths == depths.sorted())
+        #expect(Scenery.shared.garden.name == "garden")
+    }
+
+    @Test func displayFontIsBundled() {
+        SharedAssets.registerFonts()
+        #expect(UIFont(name: "TitanOne", size: 20) != nil)
     }
 }
