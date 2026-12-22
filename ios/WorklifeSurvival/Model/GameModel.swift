@@ -24,6 +24,7 @@ final class GameModel {
     }
 
     var chapter: Story.Chapter { story.chapters[flow.chapter] }
+    var nextChapter: Story.Chapter? { story.chapters.dropFirst(flow.chapter + 1).first }
 
     /// Acertos e erros até agora, um por mês respondido.
     var results: [Bool] {

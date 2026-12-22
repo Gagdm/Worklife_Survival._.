@@ -6,6 +6,7 @@ struct WalkView: View {
 
     @Environment(GameModel.self) private var game
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
     @State private var clock = SceneClock()
     let stage: Stage
 
@@ -23,17 +24,15 @@ struct WalkView: View {
             cycle: Footstep.cycle * stage.adinhaHeight, start: Self.start
         )
 
+        let rooms = chapters[index...].prefix(isLeaving ? 1 : 2).map(\.background)
+
         SceneTimeline(clock: clock) { time in
             let step = gait.at(time)
             let feet = CGPoint(x: stage.adinhaX + (isLeaving ? step.distance : 0), y: stage.ground)
             ZStack {
-                Backdrop(name: chapters[index].background, stage: stage, shift: isLeaving ? 0 : -step.distance)
-                if !isLeaving, index + 1 < chapters.count {
-                    Backdrop(
-                        name: chapters[index + 1].background, stage: stage,
-                        shift: stage.size.width - step.distance
-                    )
-                }
+                RoomsView(rooms: rooms, stage: stage)
+                    .equatable()
+                    .offset(x: isLeaving ? 0 : -(step.distance * displayScale).rounded() / displayScale)
                 AdinhaShadow(feet: feet, height: stage.adinhaHeight)
                 if time >= Self.start, time < Self.start + walk {
                     WalkingAdinhaView(feet: feet, height: stage.adinhaHeight, step: step)
@@ -57,5 +56,25 @@ struct WalkView: View {
         if time < Self.start { return 1 - 0.03 * Motion.progress(time, from: 0, lasting: Self.start) }
         let settle = Motion.progress(time, from: Self.start + walk, lasting: 0.3)
         return 1 - 0.03 * cos(settle * 7) * (1 - settle)
+    }
+}
+
+/// As salas lado a lado, como uma peça só.
+///
+/// Durante a caminhada ela não é refeita: a placa de vídeo só muda a peça de lugar.
+private struct RoomsView: View, Equatable {
+    let rooms: [String]
+    let stage: Stage
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.rooms == b.rooms && a.stage.size == b.stage.size
+    }
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(rooms.enumerated()), id: \.offset) { index, name in
+                Backdrop(name: name, stage: stage, shift: CGFloat(index) * stage.size.width)
+            }
+        }
     }
 }

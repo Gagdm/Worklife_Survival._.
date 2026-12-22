@@ -23,6 +23,8 @@ struct OutcomeView: View {
             if let chapter {
                 let isCorrect = chapter.options[choice].correct
                 let outcome = chapter.outcome(for: choice)
+                // A próxima sala espera escondida atrás desta, já na placa de vídeo.
+                if let next = game.nextChapter { Backdrop(name: next.background, stage: stage) }
                 Backdrop(name: chapter.background, stage: stage)
                 // A sala perde a luz quando a escolha não ajuda.
                 Theme.dusk.opacity(isCorrect || !isVisible ? 0 : 0.34)
