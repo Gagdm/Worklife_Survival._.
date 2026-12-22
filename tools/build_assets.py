@@ -110,6 +110,24 @@ POSES = {
 }
 FRAME = (510, 450)
 DETAIL = 3  # pixels por unidade da moldura
+PUPIL_INK = 38
+SPARKLE = (255, 214, 130, 255)
+
+
+def _darken_pupils(pose: Image.Image, gray: int) -> Image.Image:
+    """Troca o cinza da pupila por quase preto, próximo dos óculos.
+
+    Só mexe em tons neutros entre a pupila e o branco do olho, o que mantém as
+    bordas suaves.
+    """
+    pixels = np.asarray(pose).copy()
+    color = pixels[..., :3].astype(np.float32)
+    value = color.mean(axis=2)
+    neutral = color.max(axis=2) - color.min(axis=2) < 14
+    inside = neutral & (value > gray - 8) & (value < 246) & (pixels[..., 3] == 255)
+    dark = PUPIL_INK + (value - gray) * (250 - PUPIL_INK) / (250 - gray)
+    pixels[inside, :3] = np.clip(dark, PUPIL_INK, 255)[inside, None]
+    return Image.fromarray(pixels)
 
 
 def _pose(name: str) -> Image.Image:
@@ -118,7 +136,9 @@ def _pose(name: str) -> Image.Image:
     source = Image.open(DESIGN / "adinha" / f"{name}.png").convert("RGBa")
     box = (left, top, left + FRAME[0] * zoom, top + FRAME[1] * zoom)
     size = FRAME[0] * DETAIL, FRAME[1] * DETAIL
-    return source.resize(size, Image.LANCZOS, box=box).convert("RGBA")
+    pose = source.resize(size, Image.LANCZOS, box=box).convert("RGBA")
+    # De lado, a lente deixa a pupila um pouco mais escura no desenho original.
+    return _darken_pupils(pose, 114 if name == "runFrame1" else 140)
 
 
 def build_poses() -> None:
@@ -136,9 +156,8 @@ def build_poses() -> None:
 
 # Centro e raio interno das lentes, na moldura.
 LENSES = ((175.6, 225), (341.8, 225))
-HAPPY_SHIFT = -10  # a pose "happy" fica um pouco mais à esquerda
 LENS_RADIUS = 66
-SPIRAL_INK = (92, 96, 95)
+SPIRAL_INK = (58, 63, 61)
 TEETH = (255, 224, 120)
 
 
@@ -309,94 +328,46 @@ def build_walk_rig() -> None:
     _save(arm, folder / "walkArm.webp")
 
 
-# O ícone é desenhado no dobro do tamanho e reduzido no fim.
-ICON = 2048
-LID = (236, 152, 137)
-STAR = (255, 211, 92)
-SHADE = (179, 43, 19)  # o vermelho do lado de trás, na caminhada
-# Cor de cima e de baixo do fundo.
-ICON_LIGHT = (255, 214, 140), (255, 171, 64)
-ICON_DARK = (74, 44, 24), (33, 19, 12)
-
-
-def _gradient(colors: tuple) -> Image.Image:
-    top, bottom = (np.array(color, dtype=np.float32) for color in colors)
-    ramp = np.linspace(0, 1, ICON)[:, None, None]
-    pixels = np.broadcast_to(top + (bottom - top) * ramp, (ICON, ICON, 3))
-    return Image.fromarray(pixels.round().astype(np.uint8)).convert("RGBA")
-
-
-def _icon(background: Image.Image) -> Image.Image:
-    """Adinha de frente, piscando, com uma estrela no olho e o polegar para cima.
-
-    Desenho chapado, sem contorno no corpo, como a personagem dentro do jogo.
-    """
-    zoom = ICON * 0.735 / 400  # o corpo tem 400 unidades de largura
-    left, top = ICON * 0.53 - 250 * zoom, ICON * 0.505 - 226 * zoom
-    draw = ImageDraw.Draw(background)
-
-    def at(x: float, y: float) -> tuple[float, float]:
-        return left + x * zoom, top + y * zoom
-
-    def disc(x: float, y: float, r: float, color: tuple) -> None:
-        (cx, cy), r = at(x, y), r * zoom
-        draw.ellipse([cx - r, cy - r, cx + r, cy + r], color)
-
-    def limb(points: list, r: float, color: tuple) -> None:
-        _stroke(draw, [at(*point) for point in points], r * 2 * zoom, color)
-
-    # O braço abaixado sai; atrás do corpo entram a lateral, o braço e o polegar.
-    adinha = _pose("happy")
-    side = [(54, 255), (61, 280), (71, 301), (83, 319), (94, 334), (105, 346)]
-    lowered = [(0, 255), *side, (0, 346)]
-    points = [(x * DETAIL, y * DETAIL) for x, y in lowered]
-    ImageDraw.Draw(adinha).polygon(points, (0, 0, 0, 0))
-    draw.polygon([at(*point) for point in (*side, (170, 330), (110, 215), (60, 230))], ADINHA_RED)
-    limb([(100, 292), (44, 286)], 24, ADINHA_RED)
-    draw.rounded_rectangle([*at(-14, 238), *at(54, 312)], 30 * zoom, ADINHA_RED)
-    limb([(12, 262), (7, 206)], 19, ADINHA_RED)
-    for y in (260, 276, 292):
-        limb([(28, y), (43, y)], 3, SHADE)
-    size = round(FRAME[0] * zoom), round(FRAME[1] * zoom)
-    background.alpha_composite(adinha.resize(size, Image.LANCZOS), (round(left), round(top)))
-
-    x, y = LENSES[1][0] + HAPPY_SHIFT, LENSES[1][1]
-    disc(x, y, LENS_RADIUS, LID)
-    for angle in np.linspace(0.06, 0.94, 160) * np.pi:
-        thick = 3.6 + 2.8 * np.sin(angle)
-        disc(x + np.cos(angle) * 42, y - 4 + np.sin(angle) * 28, thick, STEM_INK)
-
-    # A estrela tem uma margem vermelha, para não se misturar ao brilho da maçã.
-    angles = np.radians(10) + np.arange(8) * np.pi / 4
-    reaches = np.where(np.arange(8) % 2 == 0, 48, 20)
-    star = list(zip(393 + np.cos(angles) * reaches, 172 + np.sin(angles) * reaches))
-    corners = [at(*corner) for corner in star]
-    draw.line([*corners, *corners[:2]], ADINHA_RED, round(13 * zoom), joint="curve")
-    draw.polygon(corners, STAR)
-    return background.resize((ICON // 2, ICON // 2), Image.LANCZOS)
+def _sparkle(size: int) -> Image.Image:
+    """O brilho da piscada, como no desenho original, em quatro pétalas."""
+    big = size * 4
+    image = Image.new("RGBA", (big, big), SPARKLE[:3] + (0,))
+    draw = ImageDraw.Draw(image)
+    for angle in np.radians((-5, 85, 175, 265)):
+        x, y = np.cos(angle), np.sin(angle)
+        ends = [(big / 2 + x * reach * big, big / 2 + y * reach * big) for reach in (0.16, 0.39)]
+        _stroke(draw, ends, big * 0.17, SPARKLE)
+    return image.resize((size, size), Image.LANCZOS)
 
 
 def build_app_icon() -> None:
-    """Ícones de 1024 × 1024, o tamanho que a Apple pede: o sistema gera os menores.
+    """Ícone do app iOS: 1024 × 1024, sem transparência, como pede a HIG.
 
-    São três versões: clara, escura e a de um tom só, que o iOS colore.
+    É o desenho okays.png inteiro. Só a pupila fica mais escura e o brilho da
+    piscada maior, para aparecer nos tamanhos pequenos.
     """
-    folder = IOS_ICON.parent
-    folder.mkdir(parents=True, exist_ok=True)
-    light = _icon(_gradient(ICON_LIGHT))
-    light.convert("RGB").save(IOS_ICON, optimize=True)
-    dark = _icon(_gradient(ICON_DARK))
-    dark.convert("RGB").save(folder / "AppIcon-Dark.png", optimize=True)
-    tinted = _icon(Image.new("RGBA", (ICON, ICON), (0, 0, 0, 255))).convert("L")
-    # O vermelho fica escuro em cinza; clarear mantém a silhueta visível.
-    tinted = tinted.point(lambda value: round(255 * (value / 255) ** 0.72))
-    tinted.save(folder / "AppIcon-Tinted.png", optimize=True)
+    size = 1024
+    top, bottom = np.array([255, 214, 140]), np.array([255, 171, 64])
+    ramp = np.linspace(0, 1, size)[:, None, None]
+    pixels = np.broadcast_to(top + (bottom - top) * ramp, (size, size, 3)).astype(np.uint8)
+    icon = Image.fromarray(pixels.copy())
+    adinha = _darken_pupils(Image.open(DESIGN / "adinha" / "okays.png").convert("RGBA"), 140)
+    sparkle = _sparkle(168)
+    adinha.alpha_composite(sparkle, (1932 - 84, 1530 - 84))
+    left, top, side = 853, 910, 1350  # enquadramento centralizado no desenho
+    # Um pontinho solto à direita do desenho fica de fora.
+    adinha.paste((0, 0, 0, 0), (2110, 0, *adinha.size))
+    box = (left, top, left + side, top + side)
+    adinha = adinha.convert("RGBa").resize((size, size), Image.LANCZOS, box=box).convert("RGBA")
+    icon.paste(adinha, (0, 0), adinha)
+    IOS_ICON.parent.mkdir(parents=True, exist_ok=True)
+    icon.save(IOS_ICON, optimize=True)
 
     # Na janela do Python não há máscara do sistema, então os cantos já vêm redondos.
-    mask = Image.new("L", (ICON, ICON))
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, ICON - 1, ICON - 1], ICON * 0.225, 255)
-    light.putalpha(mask.resize(light.size, Image.LANCZOS))
-    light.resize((256, 256), Image.LANCZOS).save(SHARED / "images" / "icon.webp", lossless=True)
+    mask = Image.new("L", (size * 2, size * 2))
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, size * 2 - 1, size * 2 - 1], size * 0.45, 255)
+    icon.putalpha(mask.resize(icon.size, Image.LANCZOS))
+    icon.resize((256, 256), Image.LANCZOS).save(SHARED / "images" / "icon.webp", lossless=True)
 
 
 # --------------------------------------------------------------------------- cenários
@@ -425,7 +396,7 @@ def _enlarge(image: Image.Image, factor: int) -> Image.Image:
 def build_backgrounds() -> None:
     folder = SHARED / "images" / "backgrounds"
     folder.mkdir(parents=True, exist_ok=True)
-    for name in ("orangeOffice", "purpleOffice", "greenOffice", "blueOffice", "doorway"):
+    for name in ("orangeOffice", "purpleOffice", "greenOffice", "blueOffice"):
         source = Image.open(DESIGN / "backgrounds" / f"{name}.png").convert("RGB")
         _save(_enlarge(source, 2), folder / f"{name}.webp")
 
