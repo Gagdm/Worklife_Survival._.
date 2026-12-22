@@ -64,5 +64,5 @@ tela. No GitHub, cada versão só é testada quando ela ou a pasta `shared/` mud
 
 ## Créditos
 
-Feito pela LGBTarde: Bianca Duarte De Moraes Guerra, Gabriel Alves Gadelha de Melo e Laryssa
-Beatrys de Souza Barros.
+Feito por Bianca Duarte De Moraes Guerra, Gabriel Alves Gadelha de Melo e Laryssa Beatrys de
+Souza Barros.
