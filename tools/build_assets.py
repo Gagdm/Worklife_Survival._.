@@ -25,7 +25,7 @@ SHARED = ROOT / "shared"
 IOS_ICON = ROOT / "ios/WorklifeSurvival/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
 
 ADINHA_RED = (218, 52, 23, 255)
-FRAME_SIZE = 480
+FRAME_SIZE = 1000  # suficiente para telas Retina
 SAMPLE_RATE = 44_100
 
 
@@ -46,25 +46,42 @@ def _remove_white(frame: Image.Image) -> Image.Image:
     return Image.fromarray(rgba, "RGBA")
 
 
+def _save(image: Image.Image, path: Path) -> None:
+    """Grava sem perda, estendendo a cor das bordas para a área transparente.
+
+    Sem isso, ao mudar de tamanho a borda se mistura com o preto escondido nos
+    pixels transparentes e ganha um contorno sujo.
+    """
+    if image.mode == "RGBA":
+        soft = image.convert("RGBa").filter(ImageFilter.BoxBlur(4))
+        halo = np.asarray(soft.convert("RGBA"))
+        pixels = np.asarray(image).copy()
+        hidden = pixels[..., 3] == 0
+        pixels[hidden, :3] = halo[hidden, :3]
+        image = Image.fromarray(pixels)
+    image.save(path, lossless=True, quality=100, method=4, exact=True)
+
+
 def build_animation(name: str, first: int, last: int) -> None:
     """Extrai os quadros do APNG, recortando a marca-d'água do rodapé."""
     folder = SHARED / "images" / "animations" / name
     folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.glob("*.png"):
+    for old in folder.glob("*.*"):
         old.unlink()
     source = Image.open(DESIGN / "animations" / f"{name}.png")
     for index, number in enumerate(range(first, last + 1)):
         source.seek(number)
         frame = source.convert("RGB").crop((160, 100, 1760, 1700))
         frame = _remove_white(frame.resize((FRAME_SIZE, FRAME_SIZE), Image.LANCZOS))
-        frame = frame.quantize(96, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
-        frame.save(folder / f"{index:03}.png", optimize=True)
+        _save(frame, folder / f"{index:03}.webp")
 
 
 # --------------------------------------------------------------------------- adinha
 
 
-def _blob(size: tuple[int, int], points: list[tuple[float, float, float]]) -> Image.Image:
+def _blob(
+    size: tuple[int, int], points: list[tuple[float, float, float]], zoom: float = 1
+) -> Image.Image:
     """Desenha uma forma arredondada: círculos (x, y, raio) unidos entre si."""
     scale = 4
     image = Image.new("RGBA", (size[0] * scale, size[1] * scale), ADINHA_RED[:3] + (0,))
@@ -73,46 +90,94 @@ def _blob(size: tuple[int, int], points: list[tuple[float, float, float]]) -> Im
     for (x0, y0, r0), (x1, y1, r1) in zip(points, points[1:], strict=False):
         for step in range(steps + 1):
             t = step / steps
-            x, y, r = (a + (b - a) * t for a, b in ((x0, x1), (y0, y1), (r0, r1)))
+            x, y, r = (zoom * (a + (b - a) * t) for a, b in ((x0, x1), (y0, y1), (r0, r1)))
             box = [(x - r) * scale, (y - r) * scale, (x + r) * scale, (y + r) * scale]
             draw.ellipse(box, fill=ADINHA_RED)
     return image.resize(size, Image.LANCZOS)
 
 
-def build_walk_rig() -> None:
-    """Separa a adinha de lado em corpo, braço e pé.
+# Escala e posição de cada desenho original (3072 px) dentro da moldura de 510 × 450.
+POSES = {
+    "normal": (2.648, 851, 985),
+    "okays": (2.648, 851, 985),
+    "happy": (3.1, 770, 841),
+    "despair": (3.092, 739, 845),
+    "fallFrame1": (2.927, 791, 800),
+    "fallFrame2": (2.93, 779, 807),
+    "runFrame1": (4.067, 499, 621),
+}
+FRAME = (510, 450)
+DETAIL = 3  # pixels por unidade da moldura
 
-    Com as peças soltas, a caminhada é calculada a 60 quadros por segundo, em
-    vez de alternar só dois desenhos.
+
+def _pose(name: str) -> Image.Image:
+    """Recorta a pose do desenho original, já na resolução final."""
+    zoom, left, top = POSES[name]
+    source = Image.open(DESIGN / "adinha" / f"{name}.png").convert("RGBa")
+    box = (left, top, left + FRAME[0] * zoom, top + FRAME[1] * zoom)
+    size = FRAME[0] * DETAIL, FRAME[1] * DETAIL
+    return source.resize(size, Image.LANCZOS, box=box).convert("RGBA")
+
+
+def build_poses() -> None:
+    folder = SHARED / "images" / "adinha"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in POSES:
+        if not name.startswith("run"):
+            _save(_pose(name), folder / f"{name}.webp")
+
+
+def build_walk_rig() -> None:
+    """Separa a adinha de lado em corpo, folhinha e braço.
+
+    As pernas são desenhadas pelo próprio jogo. Com as peças soltas, a
+    caminhada é calculada a 60 quadros por segundo, em vez de alternar só dois
+    desenhos.
     """
     folder = SHARED / "images" / "adinha"
-    body = Image.open(folder / "runFrame1.png").convert("RGBA")
+    body = _pose("runFrame1")
     width, height = body.size
-    scale = 4
-    keep = Image.new("L", (width * scale, height * scale), 255)
+    # Da metade para baixo, a silhueta vira uma curva única, sem braços nem pés.
+    scale = DETAIL * 2
+    keep = Image.new("L", (width * 2, height * 2), 0)
     draw = ImageDraw.Draw(keep)
-
-    def erase(points: list[tuple[float, float]]) -> None:
-        draw.polygon([(x * scale, y * scale) for x, y in points], fill=0)
-
-    erase([(0, 236), (83, 236), (90, 252), (103, 284), (121, 312), (121, 330), (0, 330)])
-    erase([(510, 250), (433, 250), (424, 272), (411, 298), (395, 320), (395, 340), (510, 340)])
-    # Contorno de baixo do corpo, sem os pés.
-    curve = []
-    for step in range(41):
-        t = step / 40
-        x = 176 + (350 - 176) * t
-        curve.append((x, 368 + 26 * (1 - (2 * t - 1) ** 2)))
-    erase([*curve, (350, 450), (176, 450)])
-    alpha = np.asarray(body.getchannel("A"), dtype=np.uint16)
+    draw.rectangle([0, 0, width * 2, 199 * scale], fill=255)
+    draw.ellipse([value * scale for value in (82, 6, 444, 394)], fill=255)
     mask = np.asarray(keep.resize(body.size, Image.LANCZOS), dtype=np.uint16)
-    body.putalpha(Image.fromarray((alpha * mask // 255).astype(np.uint8)))
-    body.save(folder / "walkBody.png", optimize=True)
+    pixels = np.asarray(body).copy()
+    empty = pixels[..., 3] < 250
+    empty[: 200 * DETAIL] = False
+    pixels[empty] = ADINHA_RED
+    pixels[..., 3] = (pixels[..., 3].astype(np.uint16) * mask // 255).astype(np.uint8)
 
-    _blob((60, 90), [(30, 22, 20), (28, 62, 22)]).save(folder / "walkArm.png", optimize=True)
-    _blob((90, 60), [(26, 26, 22), (34, 34, 21), (64, 38, 18)]).save(
-        folder / "walkFoot.png", optimize=True
-    )
+    # A folha e o cabinho viram outra peça, que balança com um leve atraso.
+    limit = 118 * DETAIL
+    red, green, blue = (pixels[..., channel].astype(int) for channel in range(3))
+    solid = pixels[..., 3] > 0
+    opaque = pixels[..., 3] > 200
+    leaf = (green > 150) & (green > red + 20) & (blue < 90)
+    stem = (red < 75) & (green < 75)
+    core = opaque & (leaf | stem)
+    core[limit:] = False
+    grown = Image.fromarray((core * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))
+    crown = solid & (np.asarray(grown) > 0)
+    crown_image = pixels.copy()
+    crown_image[~crown] = 0
+    columns = np.flatnonzero(core.any(axis=0))
+    skin = opaque & (red > 200) & (green < 80) & ~crown
+    first, last = columns[0] - 8, columns[-1] + 8
+    tops = np.argmax(skin[:, [first, last]], axis=0)
+    pixels[crown] = 0
+    for column in range(first, last + 1):
+        # Refaz o topo do corpo que estava escondido atrás da folha.
+        t = (column - first) / (last - first)
+        top = round(tops[0] + (tops[1] - tops[0]) * t + 5 * DETAIL * np.sin(np.pi * t))
+        pixels[: top - 1, column] = 0
+        pixels[top:limit, column] = ADINHA_RED
+    _save(Image.fromarray(pixels), folder / "walkBody.webp")
+    _save(Image.fromarray(crown_image), folder / "walkCrown.webp")
+    arm = _blob((60 * DETAIL, 90 * DETAIL), [(30, 22, 20), (28, 62, 22)], DETAIL)
+    _save(arm, folder / "walkArm.webp")
 
 
 def build_app_icon() -> None:
@@ -122,13 +187,44 @@ def build_app_icon() -> None:
     ramp = np.linspace(0, 1, size)[:, None, None]
     pixels = np.broadcast_to(top + (bottom - top) * ramp, (size, size, 3)).astype(np.uint8)
     icon = Image.fromarray(pixels.copy())
-    adinha = Image.open(SHARED / "images" / "adinha" / "happy.png").convert("RGBA")
+    adinha = Image.open(SHARED / "images" / "adinha" / "happy.webp").convert("RGBA")
     adinha = adinha.crop(adinha.getbbox())
     width = 760
     adinha = adinha.resize((width, round(adinha.height * width / adinha.width)), Image.LANCZOS)
     icon.paste(adinha, ((size - width) // 2, (size - adinha.height) // 2 + 6), adinha)
     IOS_ICON.parent.mkdir(parents=True, exist_ok=True)
     icon.save(IOS_ICON, optimize=True)
+
+
+# --------------------------------------------------------------------------- cenários
+
+
+def _enlarge(image: Image.Image, factor: int) -> Image.Image:
+    """Amplia arte chapada mantendo o contorno nítido.
+
+    A ampliação comum borra as bordas. Aqui cada pixel é empurrado para a cor
+    mais próxima da vizinhança, menos onde a cor varia aos poucos, como na luz
+    das luminárias.
+    """
+    size = image.width * factor, image.height * factor
+    big = image.resize(size, Image.BICUBIC)
+    window = factor * 2 + 1
+    value = np.asarray(big, dtype=np.float32)
+    low = np.asarray(big.filter(ImageFilter.MinFilter(window)), dtype=np.float32)
+    high = np.asarray(big.filter(ImageFilter.MaxFilter(window)), dtype=np.float32)
+    span = high - low
+    t = np.clip((value - low) / np.maximum(span, 1), 0, 1)
+    t = np.clip((t - 0.5) * factor * 1.4 + 0.5, 0, 1)
+    edge = span.max(axis=2, keepdims=True) > 14
+    return Image.fromarray(np.where(edge, low + span * t, value).round().astype(np.uint8))
+
+
+def build_backgrounds() -> None:
+    folder = SHARED / "images" / "backgrounds"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("orangeOffice", "purpleOffice", "greenOffice", "blueOffice", "doorway"):
+        source = Image.open(DESIGN / "backgrounds" / f"{name}.png").convert("RGB")
+        _save(_enlarge(source, 2), folder / f"{name}.webp")
 
 
 # --------------------------------------------------------------------------- áudio
@@ -227,6 +323,8 @@ def build_audio() -> None:
 if __name__ == "__main__":
     build_animation("apple", 17, 74)
     build_animation("heart", 0, 131)
+    build_poses()
     build_walk_rig()
+    build_backgrounds()
     build_app_icon()
     build_audio()

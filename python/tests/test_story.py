@@ -14,7 +14,7 @@ def test_every_chapter_is_complete():
         assert len(chapter.options) == 2
         assert sum(option.correct for option in chapter.options) == 1
         assert chapter.case_facts
-        assert (SHARED / "images" / "backgrounds" / f"{chapter.background}.png").exists()
+        assert (SHARED / "images" / "backgrounds" / f"{chapter.background}.webp").exists()
 
 
 def test_chapters_do_not_repeat_text():
