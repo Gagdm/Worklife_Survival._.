@@ -40,7 +40,7 @@ JUMP_START, JUMP_END = 3.85, 4.7
 WINK_AT = 2.6
 TITLE_AT = 4.65
 # Imagem gerada por `tools/build_title.py`.
-TITLE_WIDTH, TITLE_SHAPE, TITLE_TOP = 1250, 328 / 2400, 12
+TITLE_WIDTH, TITLE_SHAPE, TITLE_TOP = 1250, 313 / 2400, 12
 READY_AT = 5.3
 
 # Queda.

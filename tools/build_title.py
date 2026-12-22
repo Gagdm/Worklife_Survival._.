@@ -1,10 +1,11 @@
-"""Desenha o título do jogo como o letreiro de uma banda de metal.
+"""Desenha o título do jogo: letras de banda de rock com o acabamento do resto do cenário.
 
     pip install numpy pillow scipy
     python tools/build_title.py
 
-As letras são próprias, feitas só de cortes retos, como chapas de aço. As pontas da primeira
-e da última crescem para baixo e abraçam o telhado do prédio.
+As letras são próprias, feitas só de cortes retos. As pontas da primeira e da última crescem
+para baixo e abraçam o telhado do prédio. As cores são chapadas e o contorno é grosso, como
+nos botões, e a última letra termina na folha da adinha.
 """
 
 from pathlib import Path
@@ -17,9 +18,11 @@ OUTPUT = Path(__file__).resolve().parent.parent / "shared" / "images" / "title.w
 WIDTH = 2400
 SAMPLES = 2  # desenha maior e reduz, para as bordas ficarem lisas
 
-INK = (30, 14, 12)
-BLOOD = (150, 24, 14)
-STEEL = [(62, 66, 78), (104, 111, 126), (158, 167, 182), (214, 221, 230), (255, 255, 255)]
+INK = (62, 27, 4)
+PAPER = (255, 246, 226)
+FIRE = (255, 178, 62)
+EMBER = (218, 72, 28)
+LEAF, LEAF_SHADE = (146, 214, 12), (98, 160, 14)
 
 # Letra: largura e contornos em um quadro de 100 de altura. O segundo contorno é o furo.
 LETTERS = {
@@ -72,13 +75,42 @@ def stretched(point: tuple, width: float) -> tuple:
     return x, y * (1 + 0.5 * side**2.4) - 10 * side**2.4
 
 
-def chisel(mask: np.ndarray) -> np.ndarray:
-    """Tom de aço de cada ponto, como se a letra fosse talhada até uma aresta no meio."""
-    height = ndimage.gaussian_filter(ndimage.distance_transform_edt(mask), 4)
-    down, right = np.gradient(height)
-    light = -(0.82 * down + 0.45 * right) / np.maximum(np.hypot(down, right), 1e-6)
-    # `light` é negativo nas faces viradas para a luz, que vem de cima e da esquerda.
-    return np.digitize(-light, [-0.75, -0.15, 0.3, 0.78])
+def rounded(mask: np.ndarray, radius: float) -> np.ndarray:
+    """Tira o fio das pontas, para combinar com o traço macio do cenário."""
+    core = ndimage.distance_transform_edt(mask) > radius
+    return ndimage.distance_transform_edt(~core) < radius
+
+
+def flames(size: tuple, scale: float, base: float) -> np.ndarray:
+    """Área abaixo de uma linha de dentes inclinados, que corta as letras como um raio."""
+    points = [(0, 400), (0, base)]
+    for step in range(60):
+        x = step * 34
+        points += (
+            [(x + 23, base - 13), (x + 17, base + 9)]
+            if step % 2
+            else [(x + 27, base - 6), (x + 22, base + 6)]
+        )
+    points += [(3000, base), (3000, 400)]
+    image = Image.new("1", size)
+    ImageDraw.Draw(image).polygon([(x * scale, y * scale) for x, y in points], 1)
+    return np.array(image)
+
+
+def leaf(size: tuple, scale: float, tip: tuple) -> tuple[np.ndarray, np.ndarray]:
+    """A folha que nasce na ponta da lâmina, e a metade de baixo, mais escura."""
+    t = np.linspace(0, 1, 60)
+    spine = np.stack([46 * t, -30 * t - 10 * np.sin(np.pi * t)])
+    belly = np.sin(np.pi * t**0.8)
+    across = np.array([0.55, 0.84])
+    masks = []
+    for upper, lower in ((-13, 13), (0, 13)):
+        sides = [spine + across[:, None] * belly * reach for reach in (upper, lower)]
+        shape = np.concatenate([sides[0], sides[1][:, ::-1]], axis=1).T + tip
+        image = Image.new("1", size)
+        ImageDraw.Draw(image).polygon([tuple(point) for point in shape * scale], 1)
+        masks.append(np.array(image))
+    return masks[0], masks[1]
 
 
 def lowered(mask: np.ndarray, distance: float) -> np.ndarray:
@@ -91,30 +123,33 @@ def main() -> None:
     text = "WORKLIFE SURVIVAL"
     letters, width = outlines(text)
     margin = 34
-    scale = WIDTH * SAMPLES / (width + 2 * margin + 26)
+    scale = WIDTH * SAMPLES / (width + 2 * margin + 52)
     size = (WIDTH * SAMPLES, int(240 * scale))
 
-    whole = np.zeros(size[::-1], bool)
-    tones = np.zeros(size[::-1], np.uint8)
+    image = Image.new("1", size)
+    draw = ImageDraw.Draw(image)
     for shapes in letters:
-        image = Image.new("1", size)
-        draw = ImageDraw.Draw(image)
         for order, shape in enumerate(shapes):
             points = (stretched(point, width) for point in shape)
             draw.polygon([((x + margin) * scale, (y + 26) * scale) for x, y in points], 1 - order)
-        left, top, right, bottom = image.getbbox()
-        area = np.s_[top - 1 : bottom + 1, left - 1 : right + 1]
-        mask = np.array(image)[area]
-        tones[area][mask] = chisel(mask)[mask]
-        whole[area] |= mask
+    face = rounded(np.array(image), 1.6 * scale)
+    tip = stretched((width + 26, 62), width)
+    green, shade = leaf(size, scale, (tip[0] + margin, tip[1] + 26))
 
-    outside = ndimage.distance_transform_edt(~whole)
-    canvas = np.zeros((*whole.shape, 4), np.float32)
-    # O volume desce em vermelho escuro, dentro de um contorno só.
-    canvas[lowered(outside < 9 * scale, 10 * scale)] = (*INK, 255)
-    canvas[lowered(outside < 5.5 * scale, 7 * scale)] = (*BLOOD, 255)
-    canvas[outside < 3 * scale] = (*INK, 255)
-    canvas[whole] = np.array([(*color, 255) for color in STEEL], np.float32)[tones[whole]]
+    canvas = np.zeros((*face.shape, 4), np.float32)
+    outside = ndimage.distance_transform_edt(~(face | green))
+    # O volume desce dentro do próprio contorno, como a borda de baixo dos botões.
+    canvas[lowered(outside < 7 * scale, 9 * scale)] = (*INK, 255)
+    canvas[face] = (*PAPER, 255)
+    # Lascas de cor menores que um dente parecem sujeira.
+    fire = face & flames(size, scale, 86)
+    pieces, count = ndimage.label(fire & ~flames(size, scale, 110))
+    areas = ndimage.sum_labels(pieces > 0, pieces, range(count + 1))
+    canvas[fire] = (*FIRE, 255)
+    canvas[(areas < (7 * scale) ** 2)[pieces] & (pieces > 0)] = (*EMBER, 255)
+    canvas[face & flames(size, scale, 110)] = (*EMBER, 255)
+    canvas[green] = (*LEAF, 255)
+    canvas[shade] = (*LEAF_SHADE, 255)
     picture = Image.fromarray(canvas.astype(np.uint8), "RGBA")
     picture = picture.resize((WIDTH, size[1] // SAMPLES), Image.Resampling.LANCZOS)
     picture = picture.crop((0, 0, WIDTH, picture.getbbox()[3]))

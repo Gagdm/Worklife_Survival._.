@@ -21,7 +21,7 @@ struct FacadeView: View {
     private static let jump = (start: 3.85, end: 4.7)
     private static let winkAt = 2.6
     /// Imagem gerada por `tools/build_title.py`.
-    private static let titleSize = CGSize(width: 1250, height: 1250 * 328 / 2400)
+    static let titleSize = CGSize(width: 1250, height: 1250 * 313 / 2400)
     private static let titleTop: CGFloat = 12
     private static let titleAt = 4.65
     private static let readyAt = 5.3

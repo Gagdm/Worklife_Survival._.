@@ -165,14 +165,13 @@ struct SceneryTests {
         (667.0, 375.0, 0.0), (852, 393, 59), (874, 402, 62), (956, 440, 62), (1133, 744, 0), (1210, 834, 0), (1376, 1032, 0),
     ])
     func titleFitsBesideTheSettingsButton(width: Double, height: Double, side: Double) {
-        SharedAssets.registerFonts()
         let insets = EdgeInsets(top: 0, leading: side, bottom: 20, trailing: side)
         let stage = Stage(size: CGSize(width: width, height: height), insets: insets)
         let zoom = max(width / Stage.world.width, height / Stage.world.height)
-        let sign = Sign("Worklife Survival", size: 118 * zoom, fitting: stage.titleWidth)
+        let title = min(FacadeView.titleSize.width * zoom, stage.titleWidth)
         let button = stage.controlInset.width + Theme.buttonHeight * stage.interface
-        #expect((width - sign.width - sign.size * 0.11) / 2 > button + 10)
-        #expect(sign.size > 40)
+        #expect((width - title) / 2 > button + 10)
+        #expect(title > width * 0.6)
     }
 
     @Test func cityHasLayersFromFarToNear() {
