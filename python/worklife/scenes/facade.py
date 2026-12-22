@@ -2,7 +2,7 @@
 
 As três partes acontecem no mesmo cenário, com uma câmera que se move. Por isso
 a tela "abre" da janela para o título sem nenhum corte. Título, adinha e botão
-ficam no eixo do prédio, e a cidade atrás dele se move em camadas.
+ficam no eixo do prédio, e a cidade fica em camadas atrás dele.
 """
 
 from __future__ import annotations
@@ -56,9 +56,6 @@ class FacadeScene(Scene):
         super().enter(step)
         self.falling = step is Step.FALL
         self.controls.buttons = []
-        self._lean = 0.0
-        if not self.falling:
-            self._last_sway = 0.0
         if step is Step.TITLE and self.game.has_seen_opening:
             self.skip()
 
@@ -98,17 +95,6 @@ class FacadeScene(Scene):
             window, title, ease_in_out(progress(self.time, OPEN_START, OPEN_END - OPEN_START))
         )
 
-    def _sway(self, canvas: Canvas) -> float:
-        """Vaivém lento da cidade, somado à posição do mouse (paralaxe)."""
-        if self.falling:
-            return self._last_sway
-        calm = ease_in_out(progress(self.time, OPEN_START, OPEN_END - OPEN_START))
-        pointer = self.controls.pointer[0]
-        aim = (pointer / canvas.width - 0.5) * 60 if pointer >= 0 else 0
-        self._lean += (aim - self._lean) * 0.06
-        self._last_sway = calm * (26 * math.sin(self.time * 0.35) + self._lean)
-        return self._last_sway
-
     # ------------------------------------------------------------------ janela
 
     def _draw_window_scene(self, canvas: Canvas, camera: Camera) -> None:
@@ -127,8 +113,8 @@ class FacadeScene(Scene):
         elif self.time < JUMP_START:
             crouch = ease_in_out(progress(self.time, JUMP_START - 0.3, 0.3))
             settle = progress(self.time, WALK_END, 0.45)
-            bounce = 0.06 * math.cos(settle * 7) * (1 - settle)
-            squash = 1 - bounce - 0.12 * crouch
+            bounce = 0.03 * math.cos(settle * 7) * (1 - settle)
+            squash = 1 - bounce - 0.07 * crouch
             wink = self.time - WINK_AT
             if adinha.CLOSE <= wink < adinha.CLOSE + 0.38:
                 adinha.draw_wink(canvas, px, py, height, wink, squash)
@@ -144,28 +130,27 @@ class FacadeScene(Scene):
 
     def draw(self, canvas: Canvas) -> None:
         camera, home = self._camera(canvas), self._title_camera(canvas)
-        sway = self._sway(canvas)
-        prepare(canvas, home)
-        draw_city(canvas, camera, home, self.game.clock, sway)
+        prepare(home)
+        draw_city(canvas, camera, home, self.game.clock)
         if self.falling:
             self._draw_title(canvas, camera, 1 - progress(self.time, SLIP, 0.35))
-            draw_garden(canvas, camera, home, sway)
+            draw_garden(canvas, camera, home, self.game.clock)
             self._draw_fall(canvas, camera)
             return
         if self.time < OPEN_END:
             self._draw_window_scene(canvas, camera)
-        draw_garden(canvas, camera, home, sway)
+        draw_garden(canvas, camera, home, self.game.clock)
         self._draw_title(canvas, camera, 1)
 
         height = ADINHA_HEIGHT * camera.zoom
         if JUMP_START <= self.time < JUMP_END:
             t = progress(self.time, JUMP_START, JUMP_END - JUMP_START)
             y = lerp(WINDOW.bottom + 46, LEDGE[1], t) - 4 * 150 * t * (1 - t)
-            stretch = 1.1 - 0.16 * math.sin(t * math.pi)
+            stretch = 1.05 - 0.08 * math.sin(t * math.pi)
             adinha.draw(canvas, "happy", *camera.point(CENTER, y), height, stretch)
         elif self.time >= JUMP_END:
             landing = progress(self.time, JUMP_END, 0.35)
-            squash = 1 - 0.14 * math.sin(landing * math.pi)
+            squash = 1 - 0.07 * math.sin(landing * math.pi)
             point = camera.point(*LEDGE)
             happy = self.time < READY_AT or (self.controls.buttons and self.controls.is_hovered(0))
             if landing < 1:

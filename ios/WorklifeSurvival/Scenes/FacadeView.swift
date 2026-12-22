@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// Tudo acontece no mesmo cenário, com uma câmera que se move. Por isso a tela
 /// "abre" da janela para o título sem nenhum corte. Título, adinha e botão ficam
-/// no eixo do prédio, e a cidade atrás dele se move em camadas.
+/// no eixo do prédio, e a cidade fica em camadas atrás dele.
 struct FacadeView: View {
     private static let axis = 756.0
     private static let window = CGRect(x: 684.5, y: 520.5, width: 144, height: 160)
@@ -36,7 +36,6 @@ struct FacadeView: View {
     @Environment(GameModel.self) private var game
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var clock = SceneClock()
-    @State private var tilt = Tilt()
     @State private var opened = Date.now
     let stage: Stage
 
@@ -46,15 +45,14 @@ struct FacadeView: View {
         let sign = Sign(game.story.title, size: 118 * home.zoom)
         SceneTimeline(clock: clock) { time in
             let camera = camera(at: time)
-            let sway = sway(at: time)
             // As nuvens seguem um relógio próprio, que não recomeça na queda.
             let clouds = reduceMotion ? 0 : Date.now.timeIntervalSince(opened)
             ZStack {
                 Canvas { context, _ in
-                    context.drawCity(camera: camera, home: home, time: clouds, sway: sway)
+                    context.drawCity(camera: camera, home: home, time: clouds)
                 }
                 if !isFalling, time < Self.open.end { windowScene(camera, time: time) }
-                Canvas { context, _ in context.drawGarden(camera: camera, home: home, sway: sway) }
+                Canvas { context, _ in context.drawGarden(camera: camera, home: home, time: clouds) }
                 if isFalling {
                     title(camera, sign: sign, time: Self.readyAt)
                         .opacity(1 - Motion.progress(time, from: Self.slip, lasting: 0.35))
@@ -72,9 +70,7 @@ struct FacadeView: View {
         .onTapGesture { if !isFalling { clock.jump(to: Self.readyAt) } }
         .onAppear {
             if game.hasSeenOpening || reduceMotion { clock.jump(to: Self.readyAt) }
-            if !reduceMotion { tilt.start() }
         }
-        .onDisappear { tilt.stop() }
         .onChange(of: isFalling) { _, falling in
             guard falling else { return }
             clock.restart()
@@ -114,13 +110,6 @@ struct FacadeView: View {
         Motion.easeInOut(Motion.progress(time, from: Self.open.start, lasting: Self.open.end - Self.open.start))
     }
 
-    /// Vaivém lento da cidade, somado à inclinação do aparelho (paralaxe).
-    private func sway(at time: Double) -> Double {
-        if reduceMotion { return 0 }
-        let drift = 26 * sin(Date.now.timeIntervalSince(opened) * 0.35)
-        return (isFalling ? 1 : opening(at: time)) * (drift + tilt.read() * 60)
-    }
-
     // MARK: - Janela
 
     /// A adinha passando atrás do vidro, sem aparecer por inteiro.
@@ -136,13 +125,13 @@ struct FacadeView: View {
                 WalkingAdinhaView(feet: feet, height: height, step: step)
             } else if time < Self.jump.start {
                 let settle = Motion.progress(time, from: Self.walk.end, lasting: 0.45)
-                let bounce = 0.06 * cos(settle * 7) * (1 - settle)
+                let bounce = 0.03 * cos(settle * 7) * (1 - settle)
                 let crouch = Motion.easeInOut(Motion.progress(time, from: Self.jump.start - 0.3, lasting: 0.3))
                 let wink = time - Self.winkAt
                 // De braço abaixado o olho é o mesmo, então a troca não aparece.
                 WinkingAdinhaView(
                     pose: Eyelid.winkClosed.contains(wink) ? .cheer : .normal,
-                    feet: feet, height: height, time: wink, squash: 1 - bounce - 0.12 * crouch
+                    feet: feet, height: height, time: wink, squash: 1 - bounce - 0.07 * crouch
                 )
             }
         }
@@ -160,13 +149,13 @@ struct FacadeView: View {
             let y = Motion.lerp(Self.floor, Self.ledge.y, t) - 4 * 150 * t * (1 - t)
             AdinhaView(
                 pose: .happy, feet: camera.point(Self.axis, y), height: height,
-                squash: 1.1 - 0.16 * sin(t * .pi)
+                squash: 1.05 - 0.08 * sin(t * .pi)
             )
         } else if time >= Self.jump.end {
             let feet = camera.point(Self.ledge.x, Self.ledge.y)
             let landing = Motion.progress(time, from: Self.jump.end, lasting: 0.35)
             if landing < 1 {
-                AdinhaView(pose: .happy, feet: feet, height: height, squash: 1 - 0.14 * sin(landing * .pi))
+                AdinhaView(pose: .happy, feet: feet, height: height, squash: 1 - 0.07 * sin(landing * .pi))
             } else {
                 AdinhaView.idle(.normal, feet: feet, height: height, time: reduceMotion ? 0 : time)
             }

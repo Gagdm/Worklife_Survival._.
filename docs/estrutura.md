@@ -89,8 +89,8 @@ projeto), então não existe uma segunda cópia das imagens.
   então o Python usa a Nunito, que tem o mesmo desenho arredondado e licença aberta.
 - **Cenário em primeiro lugar.** A fala fica baixa, ao lado da adinha, e as respostas ficam no chão da
   sala. O caso real aparece em uma página de jornal sobre a sala do mês.
-- **Tela inicial.** A cidade tem oito camadas. As mais distantes se movem menos, com o mouse no Python e
-  com a inclinação do aparelho no iOS. `tools/build_scenery.py` gera `scenery.json` e a
+- **Tela inicial.** A cidade tem oito camadas, que dão profundidade ao zoom da abertura. Com a câmera
+  parada, só as nuvens andam, e as copas balançam de leve com o vento. `tools/build_scenery.py` gera `scenery.json` e a
   entrada do mesmo prédio, que aparece na tela final.
 - **Resolução.** As imagens saem dos desenhos originais em alta resolução. No Mac, a janela do Python
   usa os pixels reais da tela Retina, em vez de deixar o sistema esticar o jogo.

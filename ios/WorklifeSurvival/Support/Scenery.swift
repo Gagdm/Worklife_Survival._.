@@ -22,11 +22,17 @@ struct Scenery {
         let walls: [CGRect]
     }
 
+    struct Garden {
+        let depth: Double
+        fileprivate let shapes: [Shape]
+    }
+
     static let shared = load()
 
     let sky: Gradient
     let city: [Layer]
-    let garden: Layer
+    /// Copas da frente, desenhadas forma por forma porque balançam com o vento.
+    let garden: Garden
     let room: [Batch]
 
     // MARK: Leitura
@@ -46,7 +52,7 @@ struct Scenery {
 
     /// `["r", cor, x, y, largura, altura]`, `["p", cor, x1, y1, …]` ou
     /// `["e", cor, centro x, centro y, raio x, raio y]`.
-    private struct Shape: Decodable {
+    fileprivate struct Shape: Decodable {
         let kind: String
         let color: String
         let values: [Double]
@@ -92,7 +98,9 @@ struct Scenery {
                     walls: layer.shapes.compactMap(\.rect).filter { $0.width > 300 && $0.height > 200 }
                 )
             }
-            let garden = layers.removeLast()
+            layers.removeLast()
+            let last = file.layers[file.layers.count - 1]
+            let garden = Garden(depth: last.depth, shapes: last.shapes)
             return Scenery(
                 sky: Gradient(colors: file.sky.map { Color(hex: $0) }),
                 city: layers, garden: garden, room: batches(file.room)
@@ -138,10 +146,10 @@ struct Camera {
     }
 
     /// Câmera de uma camada: quanto mais longe, menos ela acompanha.
-    func atDepth(_ depth: Double, home: Camera, sway: Double) -> Camera {
+    func atDepth(_ depth: Double, home: Camera) -> Camera {
         Camera(
             center: CGPoint(
-                x: home.center.x + (center.x - home.center.x) * depth + sway * (depth - 1),
+                x: home.center.x + (center.x - home.center.x) * depth,
                 y: home.center.y + (center.y - home.center.y) * depth
             ),
             zoom: home.zoom * pow(zoom / home.zoom, 0.35 + 0.65 * depth),
@@ -175,14 +183,14 @@ extension GraphicsContext {
         }
     }
 
-    /// `home` é o enquadramento da tela inicial; `sway` desloca as camadas de lado.
-    func drawCity(camera: Camera, home: Camera, time: Double, sway: Double) {
+    /// `home` é o enquadramento da tela inicial. Com a câmera parada, só as nuvens se movem aqui.
+    func drawCity(camera: Camera, home: Camera, time: Double) {
         let scenery = Scenery.shared
         let screen = CGRect(origin: .zero, size: camera.size)
         var views: [(Scenery.Layer, Camera)] = []
         var isCovered = false
         for layer in scenery.city.reversed() where !isCovered {
-            var view = camera.atDepth(layer.depth, home: home, sway: sway)
+            var view = camera.atDepth(layer.depth, home: home)
             isCovered = layer.walls.contains { view.rect($0).contains(screen) }
             if layer.drift > 0 {
                 // As nuvens dão a volta: a mesma faixa entra de novo pela esquerda.
@@ -203,10 +211,44 @@ extension GraphicsContext {
     }
 
     /// As copas ficam sempre na base da tela, seja qual for a proporção dela.
-    func drawGarden(camera: Camera, home: Camera, sway: Double) {
+    func drawGarden(camera: Camera, home: Camera, time: Double) {
         let garden = Scenery.shared.garden
-        var view = camera.atDepth(garden.depth, home: home, sway: sway)
+        var view = camera.atDepth(garden.depth, home: home)
         view.center.y += Stage.world.height - (home.center.y + home.size.height / 2 / home.zoom)
-        draw(garden.batches, camera: view)
+        var context = self
+        let origin = view.point(0, 0)
+        context.translateBy(x: origin.x, y: origin.y)
+        context.scaleBy(x: view.zoom, y: view.zoom)
+        for shape in garden.shapes {
+            let push = shape.kind == "e" ? Self.wind(shape.values[0], shape.values[1], time: time) : 0
+            context.fill(shape.path.offsetBy(dx: push, dy: 0), with: .color(Color(hex: shape.color)))
+        }
+        guard time > 0 else { return }
+        // Poucas folhas soltas atravessam a cena, cada uma no seu tempo.
+        for index in 0..<3 {
+            let order = Double(index)
+            let run = (time / (17 + order * 4) + order * 0.37).truncatingRemainder(dividingBy: 1)
+            let thick = 2 + 3 * abs(cos(time * 0.9 + order))
+            var leaf = context
+            leaf.translateBy(x: -200 + 1900 * run, y: 600 + order * 80 + 40 * sin(time * 0.7 + order * 2))
+            leaf.rotate(by: .radians(0.4 + 0.8 * sin(time * 1.3 + order)))
+            // A elipse afina nas pontas e vira folha.
+            let blade = Path { path in
+                path.addLines((0..<24).map { step in
+                    let (x, y) = (cos(Double(step) / 12 * .pi), sin(Double(step) / 12 * .pi))
+                    return CGPoint(x: x * 11, y: y * thick * (1 - x * x * 0.6))
+                })
+                path.closeSubpath()
+            }
+            leaf.fill(blade, with: .color(Color(hex: "#86B838")))
+        }
+    }
+
+    /// Quanto o vento empurra um ponto das copas: mais no alto, nada na base.
+    private static func wind(_ x: Double, _ y: Double, time: Double) -> Double {
+        guard time > 0 else { return 0 }
+        let reach = 6 * max(0, min(1, (900 - y) / 110))
+        let gust = 0.65 + 0.35 * sin(time * 0.45)
+        return reach * gust * (sin(time * 1.4 + x * 0.012) + 0.3 * sin(time * 3.1 + x * 0.05))
     }
 }

@@ -7,6 +7,7 @@ no tamanho final. Por isso continuam nítidas em qualquer zoom.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -17,6 +18,7 @@ from worklife.canvas import WORLD_SIZE, Canvas
 from worklife.paths import SHARED
 
 CLOUD_LOOP = 2500  # largura da faixa de nuvens
+_CIRCLE = [(math.cos(i * math.tau / 48), math.sin(i * math.tau / 48)) for i in range(48)]
 
 
 @dataclass
@@ -37,11 +39,11 @@ class Camera:
     def rect(self, rect: pygame.FRect) -> pygame.FRect:
         return pygame.FRect(*self.point(rect.x, rect.y), rect.w * self.zoom, rect.h * self.zoom)
 
-    def at_depth(self, depth: float, home: Camera, sway: float) -> Camera:
+    def at_depth(self, depth: float, home: Camera) -> Camera:
         """Câmera de uma camada: quanto mais longe, menos ela acompanha."""
         zoom = home.zoom * (self.zoom / home.zoom) ** (0.35 + 0.65 * depth)
         return Camera(
-            home.x + (self.x - home.x) * depth + sway * (depth - 1),
+            home.x + (self.x - home.x) * depth,
             home.y + (self.y - home.y) * depth,
             zoom,
             self.canvas,
@@ -135,7 +137,7 @@ def _first_visible(layer: dict, view: Camera) -> int:
 
 
 class _Still:
-    """Camadas prontas para a câmera parada: na tela inicial, só mudam de lugar."""
+    """Camadas prontas para a câmera parada: na tela inicial, só as nuvens mudam de lugar."""
 
     def __init__(self) -> None:
         self.key: tuple = ()
@@ -154,9 +156,9 @@ class _Still:
 
     @staticmethod
     def _paint(layer: dict, view: Camera, left: int, top: int) -> tuple[pygame.Surface, int, int]:
-        """Pinta a camada com uma folga dos lados e guarda só a parte usada."""
+        """Pinta a camada e guarda só a parte usada. As nuvens têm folga dos lados."""
         width, height = view.canvas.surface.get_size()
-        margin = width if layer.get("drift") else width // 4
+        margin = width if layer.get("drift") else 0
         sheet = pygame.Surface((width + margin * 2, height), pygame.SRCALPHA)
         zoom = view.zoom * view.canvas.scale
         _draw_shapes_at(sheet, layer["shapes"], left + margin, top, zoom)
@@ -168,10 +170,10 @@ class _Still:
 _still = _Still()
 
 
-def prepare(canvas: Canvas, home: Camera) -> None:
+def prepare(home: Camera) -> None:
     """Pinta as camadas da tela inicial antes da hora, para o zoom não engasgar no fim."""
-    for layer in _load()["layers"]:
-        _still.fetch(layer, home.at_depth(layer["depth"], home, 0))
+    for layer in _load()["layers"][:-1]:
+        _still.fetch(layer, home.at_depth(layer["depth"], home))
 
 
 def _draw_layer(layer: dict, view: Camera, still: bool, first: int = 0) -> None:
@@ -181,12 +183,12 @@ def _draw_layer(layer: dict, view: Camera, still: bool, first: int = 0) -> None:
         _draw_shapes(view.canvas.surface, layer["shapes"][first:], view)
 
 
-def draw_city(canvas: Canvas, camera: Camera, home: Camera, time: float, sway: float) -> None:
-    """`home` é o enquadramento da tela inicial; `sway` desloca as camadas de lado."""
+def draw_city(canvas: Canvas, camera: Camera, home: Camera, time: float) -> None:
+    """`home` é o enquadramento inicial. Com a câmera parada, só as nuvens se movem aqui."""
     still = abs(camera.zoom / home.zoom - 1) < 1e-6
     views = []
     for layer in reversed(_load()["layers"][:-1]):
-        view = camera.at_depth(layer["depth"], home, sway)
+        view = camera.at_depth(layer["depth"], home)
         first = -1 if still else _first_visible(layer, view)
         views.append((layer, view, max(0, first)))
         if first >= 0:
@@ -202,12 +204,51 @@ def draw_city(canvas: Canvas, camera: Camera, home: Camera, time: float, sway: f
         _draw_layer(layer, view, still, first)
 
 
-def draw_garden(canvas: Canvas, camera: Camera, home: Camera, sway: float) -> None:
+def wind(x: float, y: float, time: float) -> float:
+    """Quanto o vento empurra um ponto das copas: mais no alto, nada na base."""
+    reach = 6 * max(0.0, min(1.0, (900 - y) / 110))
+    gust = 0.65 + 0.35 * math.sin(time * 0.45)
+    return reach * gust * (math.sin(time * 1.4 + x * 0.012) + 0.3 * math.sin(time * 3.1 + x * 0.05))
+
+
+def draw_garden(canvas: Canvas, camera: Camera, home: Camera, time: float) -> None:
     """As copas ficam sempre na base da tela, seja qual for a proporção da janela."""
     layer = _load()["layers"][-1]
-    view = camera.at_depth(layer["depth"], home, sway)
+    view = camera.at_depth(layer["depth"], home)
     view.y += WORLD_SIZE[1] - (home.y + canvas.height / 2 / home.zoom)
-    _draw_layer(layer, view, abs(camera.zoom / home.zoom - 1) < 1e-6)
+    width = canvas.width + 40
+
+    def fill(points: list[tuple[float, float]], color: tuple) -> None:
+        points = [(x * canvas.scale, y * canvas.scale) for x, y in points]
+        pygame.draw.polygon(canvas.surface, color, points)
+        pygame.draw.aalines(canvas.surface, color, True, points)
+
+    for kind, color, x, y, w, h in layer["shapes"]:
+        if kind == "r":
+            canvas.rect(view.rect(pygame.FRect(x, y, w, h)), color)
+            continue
+        # O contorno é refeito a cada quadro, para andar menos de um pixel sem pular.
+        cx, cy = view.point(x + wind(x, y, time), y)
+        rx, ry = w * view.zoom, h * view.zoom
+        if -rx - 40 < cx < width + rx:
+            fill([(cx + rx * dx, cy + ry * dy) for dx, dy in _CIRCLE], color)
+    # Poucas folhas soltas atravessam a cena, cada uma no seu tempo.
+    for index in range(3):
+        run = (time / (17 + index * 4) + index * 0.37) % 1
+        x, y = -200 + 1900 * run, 600 + index * 80 + 40 * math.sin(time * 0.7 + index * 2)
+        angle = 0.4 + 0.8 * math.sin(time * 1.3 + index)
+        thick = 2 + 3 * abs(math.cos(time * 0.9 + index))
+        blade = []
+        for dx, dy in _CIRCLE:
+            # A elipse afina nas pontas e vira folha.
+            px, py = dx * 11, dy * thick * (1 - dx * dx * 0.6)
+            blade.append(
+                view.point(
+                    x + px * math.cos(angle) - py * math.sin(angle),
+                    y + px * math.sin(angle) + py * math.cos(angle),
+                )
+            )
+        fill(blade, theme.rgb("#86B838"))
 
 
 def draw_room(canvas: Canvas, camera: Camera) -> None:
