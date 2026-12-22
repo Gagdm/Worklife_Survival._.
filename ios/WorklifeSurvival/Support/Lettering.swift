@@ -1,0 +1,55 @@
+import CoreText
+import SwiftUI
+import UIKit
+
+/// Letreiros: letra com contorno grosso e volume embaixo, desenhada como forma.
+/// Fica nítida em qualquer tamanho e pode ser animada letra por letra.
+enum Lettering {
+    private static let referenceSize: CGFloat = 100
+
+    /// Contorno do texto, com o começo da linha de base em (0, 0).
+    static func outline(_ text: String, size: CGFloat) -> (path: Path, width: CGFloat) {
+        let font = UIFont(name: "TitanOne", size: referenceSize) ?? .systemFont(ofSize: referenceSize, weight: .black)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+        var path = Path()
+        for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
+            let count = CTRunGetGlyphCount(run)
+            var glyphs = [CGGlyph](repeating: 0, count: count)
+            var positions = [CGPoint](repeating: .zero, count: count)
+            CTRunGetGlyphs(run, CFRange(), &glyphs)
+            CTRunGetPositions(run, CFRange(), &positions)
+            for (glyph, position) in zip(glyphs, positions) {
+                guard let shape = CTFontCreatePathForGlyph(font, glyph, nil) else { continue }
+                path.addPath(Path(shape), transform: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: position.x, ty: 0))
+            }
+        }
+        let scale = size / referenceSize
+        let width = CTLineGetTypographicBounds(line, nil, nil, nil)
+        return (path.applying(CGAffineTransform(scaleX: scale, y: scale)), width * scale)
+    }
+}
+
+/// Letreiro pronto para ser desenhado em um `Canvas`.
+struct Sign {
+    let size: CGFloat
+    let width: CGFloat
+    private let path: Path
+
+    init(_ text: String, size: CGFloat) {
+        self.size = size
+        (path, width) = Lettering.outline(text, size: size)
+    }
+
+    /// Desenha centralizado em `x`, com as letras apoiadas em `baseline`.
+    func draw(in context: GraphicsContext, x: CGFloat, baseline: CGFloat, color: Color, ink: Color) {
+        var context = context
+        context.translateBy(x: x - width / 2, y: baseline)
+        let stroke = StrokeStyle(lineWidth: size * 0.11, lineCap: .round, lineJoin: .round)
+        for drop in [size * 0.085, size * 0.0425, 0] {
+            let shape = path.offsetBy(dx: 0, dy: drop)
+            context.fill(shape, with: .color(ink))
+            context.stroke(shape, with: .color(ink), style: stroke)
+        }
+        context.fill(path, with: .color(color))
+    }
+}
