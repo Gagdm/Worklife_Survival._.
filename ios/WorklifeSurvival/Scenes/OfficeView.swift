@@ -7,6 +7,7 @@ struct OfficeView: View {
 
     @Environment(GameModel.self) private var game
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.interfaceScale) private var scale
     @State private var clock = SceneClock()
     let stage: Stage
 
@@ -21,15 +22,17 @@ struct OfficeView: View {
             let show = Motion.easeOut(Motion.progress(time, from: balloonAt, lasting: 0.35))
             ZStack {
                 Backdrop(name: game.chapter.background, stage: stage)
+                if !isArriving { calendar(time: time) }
                 if isArriving, time < balloonAt + 0.4 {
                     arrival(time: time)
                 } else {
+                    AdinhaShadow(feet: feet, height: stage.adinhaHeight)
                     AdinhaView.idle(
                         isArriving ? .happy : .normal,
                         feet: feet, height: stage.adinhaHeight, time: reduceMotion ? 0 : time
                     )
                 }
-                balloon
+                speech(time: time)
                     .offset(y: (1 - show) * 24)
                     .opacity(show)
                     .allowsHitTesting(show > 0.5)
@@ -44,9 +47,12 @@ struct OfficeView: View {
             .at(Self.land, time: isArriving ? time : 0) { game.audio.play(.land) }
         }
         .contentShape(.rect)
-        .onTapGesture { clock.jump(to: balloonAt + 0.5) }
-        .onAppear { if reduceMotion { clock.jump(to: balloonAt + 0.5) } }
-        .onChange(of: step) { clock.restart() }
+        .onTapGesture { clock.jump(to: balloonAt + 4) }
+        .onAppear { skipWriting() }
+        .onChange(of: step) {
+            clock.restart()
+            skipWriting()
+        }
     }
 
     // MARK: - Chegada
@@ -63,6 +69,7 @@ struct OfficeView: View {
             )
         } else {
             let bounce = Motion.progress(time, from: Self.land, lasting: 0.5)
+            AdinhaShadow(feet: feet, height: stage.adinhaHeight)
             dust(bounce)
             AdinhaView(
                 pose: time < Self.turn ? .fallFrame1 : .despair,
@@ -89,50 +96,79 @@ struct OfficeView: View {
         .accessibilityHidden(true)
     }
 
-    // MARK: - Balão
+    // MARK: - Interface
 
-    private var balloon: some View {
-        let tip = CGPoint(
-            x: feet.x + stage.adinhaHeight * 0.46, y: feet.y - stage.adinhaHeight * 0.84
-        )
-        return SpeechBalloon(stage: stage, tip: tip) {
-            VStack(alignment: .leading, spacing: 14) {
-                if isArriving {
-                    text(nil, game.story.premise.headline, game.story.premise.body)
-                    continueButton
-                } else if step == .question {
-                    text(eyebrow, game.story.question, [])
-                    options
-                } else {
-                    text(eyebrow, game.chapter.headline, game.chapter.body)
-                    continueButton
+    private func skipWriting() {
+        if reduceMotion { clock.jump(to: balloonAt + 4) }
+    }
+
+    private func calendar(time: Double) -> some View {
+        let drop = step == .briefing && !reduceMotion
+            ? Motion.spring(Motion.progress(time, from: 0.05, lasting: 0.6)) : 1
+        // Fica ao lado do botão de pausa.
+        return CalendarPlaque(month: game.chapter.month, topic: game.chapter.topic, accent: accent)
+            .padding(.leading, stage.controlInset.width + (Theme.buttonHeight + 22) * scale)
+            .padding(.top, stage.controlInset.height)
+            .offset(y: (drop - 1) * 130 * scale)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder
+    private func speech(time: Double) -> some View {
+        if step == .question {
+            question(time: time)
+        } else {
+            let headline = isArriving ? game.story.premise.headline : game.chapter.headline
+            let paragraphs = isArriving ? game.story.premise.body : game.chapter.body
+            SpeechView(
+                stage: stage,
+                mouth: point(122, 122),
+                lines: [SpeechView.Line(text: headline, font: .display, size: 30, color: Theme.ink)]
+                    + paragraphs.map {
+                        SpeechView.Line(text: $0, font: .bold, size: 21, color: Theme.secondary)
+                    },
+                time: time - balloonAt,
+                button: ActionButton(title: game.story.ui.continue) {
+                    game.audio.play(.tap)
+                    game.advance()
+                }
+            )
+        }
+    }
+
+    /// Ponto ao redor da adinha, em medidas de uma adinha de 250 de altura.
+    private func point(_ right: CGFloat, _ up: CGFloat) -> CGPoint {
+        let unit = stage.adinhaHeight / 250
+        return CGPoint(x: feet.x + right * unit, y: feet.y - up * unit)
+    }
+
+    /// Pergunta curta no balão e respostas lado a lado, no chão da sala.
+    private func question(time: Double) -> some View {
+        let left = point(156, 0).x
+        let right = stage.size.width - max(40 * scale, stage.insets.trailing)
+        let bottom = stage.size.height - max(30 * scale, stage.insets.bottom * 0.8)
+        let top = max(16, stage.insets.top)
+        return VStack(alignment: .leading, spacing: 26 * scale) {
+            Text(game.story.question)
+                .gameFont(.display, 32)
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 42 * scale)
+                .padding(.vertical, 23 * scale)
+                .background { BalloonBackground(tip: point(116, 172)) }
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 22 * scale) {
+                ForEach(Array(game.chapter.options.enumerated()), id: \.offset) { index, option in
+                    let start = 0.12 + Double(index) * 0.1
+                    let enter = reduceMotion ? 1 : Motion.spring(Motion.progress(time, from: start, lasting: 0.55))
+                    OptionButton(letter: ["A", "B"][index], text: option.text) { game.choose(index) }
+                        .accessibilityIdentifier("option-\(index)")
+                        .offset(y: (1 - enter) * 60 * scale)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    private var eyebrow: String { "\(game.chapter.month) · \(game.chapter.topic)" }
-
-    private func text(_ eyebrow: String?, _ headline: String, _ body: [String]) -> some View {
-        BalloonText(eyebrow: eyebrow, headline: headline, paragraphs: body, accent: accent)
-    }
-
-    private var continueButton: some View {
-        Button(game.story.ui.continue) {
-            game.audio.play(.tap)
-            game.advance()
-        }
-        .buttonStyle(PrimaryButtonStyle(accent: accent))
-        .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-
-    private var options: some View {
-        VStack(spacing: 10) {
-            ForEach(Array(game.chapter.options.enumerated()), id: \.offset) { index, option in
-                Button(option.text) { game.choose(index) }
-                    .buttonStyle(OptionButtonStyle(letter: ["A", "B"][index], accent: accent))
-                    .accessibilityIdentifier("option-\(index)")
-            }
-        }
+        .frame(width: right - left, height: bottom - top, alignment: .bottomLeading)
+        .position(x: (left + right) / 2, y: (top + bottom) / 2)
     }
 }

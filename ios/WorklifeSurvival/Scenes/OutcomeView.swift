@@ -2,11 +2,13 @@ import SwiftUI
 
 /// Resultado da escolha.
 ///
-/// À esquerda fica a reação, que é o que a pessoa quer saber primeiro. À
-/// direita, o caso real, com título, fatos em lista e aprendizado em destaque.
+/// À esquerda, a adinha conta no balão o que aconteceu. À direita, o caso real
+/// vem em uma página de jornal, com título, fatos em lista e o aprendizado em
+/// destaque. A sala do mês continua ao fundo.
 struct OutcomeView: View {
     @Environment(GameModel.self) private var game
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.interfaceScale) private var scale
     @State private var clock = SceneClock()
     @State private var isVisible = false
     // Guardados na entrada, porque a escolha é apagada durante a saída da tela.
@@ -14,21 +16,27 @@ struct OutcomeView: View {
     @State private var choice = 0
     let stage: Stage
 
-    private var split: CGFloat { max(stage.size.width * 0.37, stage.insets.leading + 220) }
+    private var split: CGFloat { max(stage.size.width * 0.41, stage.insets.leading + 250) }
 
     var body: some View {
         ZStack {
             if let chapter {
                 let isCorrect = chapter.options[choice].correct
                 let outcome = chapter.outcome(for: choice)
-                Color(hex: chapter.tint)
+                Backdrop(name: chapter.background, stage: stage)
+                // A sala perde a luz quando a escolha não ajuda.
+                Theme.dusk.opacity(isCorrect || !isVisible ? 0 : 0.34)
+                    .animation(.easeOut(duration: 0.5), value: isVisible)
+                    .accessibilityHidden(true)
                 HStack(spacing: 0) {
-                    reaction(chapter, outcome, isCorrect: isCorrect)
-                        .padding(.leading, stage.insets.leading)
+                    reaction(outcome, isCorrect: isCorrect)
                         .frame(width: split)
-                    card(chapter, outcome, isCorrect: isCorrect)
-                        .padding(.vertical, max(18, stage.insets.bottom))
-                        .padding(.trailing, max(20, stage.insets.trailing))
+                    page(chapter, outcome, isCorrect: isCorrect)
+                        .padding(.top, max(26 * scale, stage.insets.top))
+                        .padding(.bottom, max(44 * scale, stage.insets.bottom))
+                        .padding(.trailing, max(40 * scale, stage.insets.trailing))
+                        .offset(x: isVisible || reduceMotion ? 0 : 90)
+                        .animation(.spring(duration: 0.6, bounce: 0.25).delay(0.1), value: isVisible)
                 }
                 .sensoryFeedback(isCorrect ? .success : .error, trigger: isVisible)
             }
@@ -43,126 +51,117 @@ struct OutcomeView: View {
 
     // MARK: - Reação
 
-    private func reaction(
-        _ chapter: Story.Chapter, _ outcome: Story.Outcome, isCorrect: Bool
-    ) -> some View {
-        let accent = Color(hex: chapter.accent)
-        let height = max(116, 250 * stage.unit)
-        return VStack(spacing: 6) {
+    private func reaction(_ outcome: Story.Outcome, isCorrect: Bool) -> some View {
+        let height = stage.adinhaHeight
+        // O centro desconta a área da câmera do iPhone, que fica à esquerda.
+        let leading = stage.insets.leading * 0.6
+        let feet = CGPoint(x: (split + leading) / 2, y: stage.ground)
+        let mouth = CGPoint(x: feet.x + 6 * scale, y: feet.y - height - 4 * scale)
+        let width = split - leading - 60 * scale
+        let bottom = mouth.y - 32 * scale
+        // O balão começa abaixo do botão de pausa quando não cabe ao lado dele.
+        let top = max(12, stage.insets.top)
+        return ZStack {
             SceneTimeline(clock: clock) { time in
                 let moving = reduceMotion ? 0 : time
+                let hop = isCorrect && moving < 2.42 ? 0.1 * height * abs(sin(moving * 5.2)) : 0
+                let shiver = !isCorrect && moving < 0.8 ? sin(moving * 30) * 3 : 0
                 ZStack {
-                    Circle()
-                        .fill(accent.opacity(0.16))
-                        .frame(width: height * 1.5)
-                        .scaleEffect(Motion.easeOut(Motion.progress(time, from: 0, lasting: 0.5)))
-                    if isCorrect {
-                        character(.happy, height: height, time: moving) { time in
-                            CGSize(width: 0, height: time < 2.42 ? -0.1 * height * abs(sin(time * 5.2)) : 0)
-                        }
-                    } else {
-                        RainCloud(accent: accent, time: moving, unit: height / 250)
-                            .offset(y: -height * 0.82)
-                        character(.despair, height: height, time: moving) { time in
-                            CGSize(width: time < 0.8 ? sin(time * 30) * 3 : 0, height: 0)
-                        }
-                    }
+                    AdinhaShadow(feet: feet, height: height, lift: hop)
+                    AdinhaView.idle(
+                        isCorrect ? .happy : .despair,
+                        feet: CGPoint(x: feet.x + shiver, y: feet.y - hop), height: height, time: moving
+                    )
+                    if isCorrect, !reduceMotion { Confetti(time: time) }
                 }
             }
-            .frame(height: height * 1.55)
-            Text(outcome.headline)
-                .font(isCorrect ? .largeTitle.weight(.black) : .title2.weight(.black))
-                .foregroundStyle(Theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text(outcome.message)
-                .font(.callout.weight(.medium))
-                .foregroundStyle(Theme.secondary)
-        }
-        .multilineTextAlignment(.center)
-        .minimumScaleFactor(0.7)
-        .padding(.horizontal, 16)
-        .frame(maxHeight: .infinity)
-        .background {
-            if isCorrect, !reduceMotion {
-                SceneTimeline(clock: clock) { Confetti(time: $0) }
+            VStack(spacing: 6 * scale) {
+                Text(outcome.headline)
+                    .gameFont(.display, isCorrect ? 44 : 29)
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text(outcome.message)
+                    .gameFont(.bold, 21)
+                    .foregroundStyle(Theme.secondary)
             }
-        }
-    }
-
-    private func character(
-        _ pose: AdinhaView.Pose, height: CGFloat, time: Double,
-        offset: (Double) -> CGSize
-    ) -> some View {
-        let shift = offset(time)
-        return ZStack {
-            Ellipse()
-                .fill(.black.opacity(0.12))
-                .frame(width: height * 0.8, height: height * 0.1)
-                .offset(y: height * 0.5)
-            GeometryReader { proxy in
-                AdinhaView.idle(
-                    pose,
-                    feet: CGPoint(
-                        x: proxy.size.width / 2 + shift.width,
-                        y: proxy.size.height / 2 + height * 0.5 + shift.height
-                    ),
-                    height: height, time: time
-                )
-            }
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, 34 * scale)
+            .padding(.vertical, 24 * scale)
+            .frame(maxWidth: width)
+            .background { BalloonBackground(tip: mouth, side: .bottom) }
+            .frame(width: width, height: max(60, bottom - top), alignment: .bottom)
+            .position(x: feet.x, y: (top + bottom) / 2)
+            .modifier(Appearing(order: -2, isVisible: isVisible))
         }
     }
 
-    // MARK: - Caso real
+    // MARK: - Jornal
 
-    private func card(
-        _ chapter: Story.Chapter, _ outcome: Story.Outcome, isCorrect: Bool
-    ) -> some View {
-        let accent = Color(hex: chapter.accent)
-        return VStack(spacing: 0) {
-            ViewThatFits(in: .vertical) {
-                details(chapter, outcome, isCorrect: isCorrect)
-                ScrollView { details(chapter, outcome, isCorrect: isCorrect) }
-                    .scrollIndicatorsFlash(onAppear: true)
+    /// Folha de jornal com o caso real, do tamanho do conteúdo.
+    private func page(_ chapter: Story.Chapter, _ outcome: Story.Outcome, isCorrect: Bool) -> some View {
+        // A letra diminui um pouco, até 13 pt, antes de precisar de rolagem.
+        let sizes = [22.0, 20.5, 19, 18, 16.5, 15].filter { $0 * scale >= 13 }
+        return ViewThatFits(in: .vertical) {
+            ForEach(sizes, id: \.self) { size in
+                details(chapter, outcome, isCorrect: isCorrect, size: size)
             }
-            Divider()
-            Button(game.story.ui.continue) {
+            ScrollView { details(chapter, outcome, isCorrect: isCorrect, size: 20) }
+                .padding(.bottom, 16 * scale)
+                .scrollIndicatorsFlash(onAppear: true)
+        }
+        .padding(.bottom, 30 * scale)
+        .background { paper }
+        .overlay(alignment: .bottomTrailing) {
+            ActionButton(title: game.story.ui.continue) {
                 game.audio.play(.tap)
                 game.advance()
             }
-            .buttonStyle(PrimaryButtonStyle(accent: accent))
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.horizontal, 22)
-            .padding(.vertical, 10)
+            .offset(x: -30 * scale, y: 24 * scale)
         }
-        .clipShape(.rect(cornerRadius: Theme.cardRadius, style: .continuous))
-        .cardBackground()
+        .frame(maxHeight: .infinity)
+    }
+
+    /// Uma segunda folha torta atrás dá volume sem precisar de sombra.
+    private var paper: some View {
+        let line = Theme.outline * scale
+        return ZStack {
+            Rectangle()
+                .fill(Theme.newsprint)
+                .overlay(Theme.ink.opacity(0.14))
+                .border(Theme.ink, width: line)
+                .padding(-7 * scale)
+                .rotationEffect(.degrees(1.2))
+            Rectangle().fill(Theme.newsprint)
+            Rectangle().strokeBorder(Theme.ink, lineWidth: line).padding(-line)
+        }
+        .accessibilityHidden(true)
     }
 
     private func details(
-        _ chapter: Story.Chapter, _ outcome: Story.Outcome, isCorrect: Bool
+        _ chapter: Story.Chapter, _ outcome: Story.Outcome, isCorrect: Bool, size: CGFloat
     ) -> some View {
         let accent = Color(hex: chapter.accent)
-        return VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(game.story.ui.case) · \(chapter.topic)")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(accent)
-                Text(chapter.case.name)
-                    .font(.title.weight(.black))
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .modifier(Appearing(order: 0, isVisible: isVisible))
+        return VStack(alignment: .leading, spacing: 10 * scale) {
+            header(chapter.topic, accent: accent)
+            Text(chapter.case.name)
+                .gameFont(.display, size * 1.8)
+                .accessibilityAddTraits(.isHeader)
+                .modifier(Appearing(order: 0, isVisible: isVisible))
             if let contrast = outcome.contrast {
                 Text(contrast)
-                    .font(.headline)
+                    .gameFont(.bold, size + 1)
                     .modifier(Appearing(order: 1, isVisible: isVisible))
             }
             Text(outcome.intro)
                 .foregroundStyle(Theme.secondary)
                 .modifier(Appearing(order: 2, isVisible: isVisible))
             ForEach(Array(chapter.case.facts.enumerated()), id: \.offset) { index, fact in
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Circle().fill(accent).frame(width: 7, height: 7).offset(y: -3)
+                HStack(alignment: .firstTextBaseline, spacing: 14 * scale) {
+                    Capsule()
+                        .fill(accent)
+                        .frame(width: 14 * scale, height: 5 * scale)
+                        .offset(y: -size * 0.3 * scale)
                     Text(fact)
                 }
                 .accessibilityElement(children: .combine)
@@ -170,30 +169,45 @@ struct OutcomeView: View {
             }
             if let conclusion = outcome.conclusion {
                 Text(conclusion)
-                    .fontWeight(.bold)
+                    .gameFont(.bold, size)
                     .modifier(Appearing(order: 7, isVisible: isVisible))
             }
             if !isCorrect {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3 * scale) {
                     Text(game.story.ui.learned)
-                        .font(.subheadline.weight(.bold))
+                        .gameFont(.bold, 17)
                         .foregroundStyle(accent)
-                    Text(game.story.lesson).fontWeight(.bold)
+                    Text(game.story.lesson).gameFont(.bold, size)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-                .background(
-                    Color(hex: chapter.tint),
-                    in: .rect(cornerRadius: Theme.controlRadius, style: .continuous)
-                )
+                .padding(16 * scale)
+                .background(Color(hex: chapter.tint), in: .rect(cornerRadius: 8 * scale))
                 .modifier(Appearing(order: 8, isVisible: isVisible))
             }
         }
-        .font(.body.weight(.medium))
+        .gameFont(.medium, size)
         .foregroundStyle(Theme.ink)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(22)
+        .padding(.horizontal, 34 * scale)
+        .padding(.top, 26 * scale)
+        .padding(.bottom, 14 * scale)
+    }
+
+    /// Tarja do assunto entre dois fios, como em um jornal.
+    private func header(_ topic: String, accent: Color) -> some View {
+        VStack(spacing: 6 * scale) {
+            Theme.ink.frame(height: 3 * scale)
+            HStack {
+                Text(game.story.ui.case.uppercased())
+                    .gameFont(.display, 18)
+                    .foregroundStyle(accent)
+                Spacer()
+                Text(topic).gameFont(.bold, 17)
+            }
+            .lineLimit(1)
+            Theme.ink.frame(height: 1.5 * scale)
+        }
     }
 }
 
@@ -217,7 +231,9 @@ private struct Confetti: View {
         let color: Color
     }
 
-    private static let colors: [Color] = [.orange, .green, .red, .blue, .purple]
+    private static let colors: [Color] = [
+        Theme.amber, Theme.leaf, Theme.red, Color(64, 156, 255), Color(175, 110, 220),
+    ]
     // Distribuição fixa pela razão áurea: parece aleatória e nunca se agrupa.
     private static let pieces = (0..<44).map { index in
         func spread(_ factor: Double) -> Double {
@@ -248,34 +264,6 @@ private struct Confetti: View {
             }
         }
         .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct RainCloud: View {
-    let accent: Color
-    let time: Double
-    let unit: CGFloat
-
-    var body: some View {
-        Canvas { context, size in
-            var layer = context
-            layer.translateBy(x: size.width / 2 + sin(time * 1.1) * 6, y: 58 * unit)
-            layer.scaleBy(x: unit, y: unit)
-            for index in 0..<5 {
-                let fall = (time * 0.9 + Double(index) * 0.37).truncatingRemainder(dividingBy: 1)
-                let drop = CGRect(x: -64 + Double(index) * 32, y: 24 + fall * 62, width: 5, height: 15)
-                layer.fill(Path(roundedRect: drop, cornerRadius: 2.5), with: .color(accent.opacity(0.7 * (1 - fall))))
-            }
-            var cloud = Path(roundedRect: CGRect(x: -80, y: 6, width: 166, height: 30), cornerRadius: 15)
-            for (x, y, radius) in [(-54.0, 8.0, 28.0), (-18, -12, 38), (28, -4, 33), (62, 10, 25)] {
-                cloud.addEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2))
-            }
-            // Uma camada só, para as partes não somarem transparência.
-            layer.opacity = 0.42
-            layer.drawLayer { $0.fill(cloud, with: .color(accent)) }
-        }
-        .frame(width: 200 * unit, height: 150 * unit)
         .accessibilityHidden(true)
     }
 }
