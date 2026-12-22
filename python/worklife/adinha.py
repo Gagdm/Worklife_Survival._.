@@ -253,6 +253,11 @@ def _part(name: str, width: int, height: int, tint: int) -> pygame.Surface:
     return image
 
 
+@lru_cache(maxsize=32)
+def _turned(name: str, width: int, height: int, tint: int, step: int) -> pygame.Surface:
+    return pygame.transform.rotozoom(_part(name, width, height, tint), -step * 0.15, 1)
+
+
 def draw_shadow(canvas: Canvas, x: float, ground: float, height: float, lift: float = 0) -> None:
     """Sombra no chão, que encolhe quando ela sai do chão."""
     width = height * 0.78 * max(0.4, 1 - lift / height)
@@ -303,7 +308,11 @@ def draw_walking(
             box.centerx * wide - pivot[0] * unit * canvas.scale,
             box.centery * tall - pivot[1] * unit * canvas.scale,
         ).rotate(angle)
-        rotated = pygame.transform.rotozoom(image, -angle, 1)
+        if name == "walkBody":
+            # O corpo é a peça maior e só balança: poucos ângulos servem para todos os passos.
+            rotated = _turned(name, *image.get_size(), tint, round(angle / 0.15))
+        else:
+            rotated = pygame.transform.rotozoom(image, -angle, 1)
         px, py = at(*spot)
         center = px * canvas.scale + offset.x, py * canvas.scale + offset.y
         canvas.surface.blit(rotated, rotated.get_rect(center=center))

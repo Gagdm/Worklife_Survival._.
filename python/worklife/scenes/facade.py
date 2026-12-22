@@ -8,6 +8,7 @@ ficam no eixo do prédio, e a cidade fica em camadas atrás dele.
 from __future__ import annotations
 
 import math
+from time import perf_counter
 
 import pygame
 
@@ -100,10 +101,21 @@ class FacadeScene(Scene):
 
     # ------------------------------------------------------------------ janela
 
-    def warm_up(self, canvas: Canvas) -> None:
-        """Desenha uma vez o que é caro, antes da abertura, para nada engasgar depois."""
+    def warm_up(self, canvas: Canvas) -> float:
+        """Desenha uma vez o que é caro, antes da abertura, para nada engasgar depois.
+
+        Devolve quanto tempo leva um quadro do zoom.
+        """
         for self.time in (0, WALK_END, OPEN_END, READY_AT):
             self.draw(canvas)
+        # O zoom é a parte mais pesada do jogo, e serve de medida.
+        costs = []
+        for step in range(1, 7):
+            self.time = lerp(OPEN_START, OPEN_END, step / 7)
+            before = perf_counter()
+            self.draw(canvas)
+            costs.append(perf_counter() - before)
+        return sorted(costs)[3]
 
     def _close_up(self, canvas: Canvas, camera: Camera) -> pygame.Surface:
         """Parede e sala vistas de perto: não mudam enquanto a câmera está parada."""

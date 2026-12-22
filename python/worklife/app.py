@@ -17,7 +17,7 @@ from worklife.scenes.facade import FacadeScene
 from worklife.scenes.outcome import OutcomeScene
 from worklife.scenes.pause import PauseMenu
 from worklife.scenes.settings import SettingsMenu
-from worklife.screen import Pace, Screen
+from worklife.screen import Pace, Quality, Screen
 from worklife.story import Chapter, load_story
 from worklife.ui import Button, ButtonGroup, scoreboard
 
@@ -205,9 +205,19 @@ class Game:
         if self.menu:
             self.menu.draw(self.canvas)
 
+    def _warm_up(self) -> None:
+        """Prepara a tela inicial e escolhe a resolução que este computador aguenta."""
+        for _ in range(3):
+            cost = FacadeScene(self).warm_up(self.canvas) + self.screen.upload
+            quality = Quality().fitting(cost, self.screen.quality)
+            if quality == self.screen.quality:
+                return
+            self.screen.quality = quality
+            self._refresh_canvas()
+
     def run(self) -> None:
-        FacadeScene(self).warm_up(self.canvas)
-        pace, before = Pace(), time.perf_counter()
+        self._warm_up()
+        pace, quality, before = Pace(), Quality(), time.perf_counter()
         while self.running:
             now = time.perf_counter()
             delta = pace.step(now - before)
@@ -218,6 +228,8 @@ class Game:
             self.draw()
             self._prepare_backgrounds()
             self._prepare_outcomes()
+            cost = time.perf_counter() - now + self.screen.upload
+            self.screen.quality = quality.step(cost, self.screen.quality)
             self.screen.present()
 
 

@@ -13,7 +13,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 import pygame
 
 from worklife import theme
-from worklife.canvas import CLEAR, Canvas
+from worklife.canvas import CLEAR, Canvas, disc
 from worklife.motion import bounce, ease_in, ease_in_out, ease_out, lerp, progress, spring
 from worklife.paths import SHARED
 from worklife.scenes.base import Scene
@@ -103,8 +103,12 @@ class StudioScene(Scene):
     def draw(self, canvas: Canvas) -> None:
         horizon = canvas.height * 0.68
         middle = canvas.width / 2
-        canvas.fill(theme.WHITE)
-        canvas.fill(self.SKY, ease_out(progress(self.time, 0, 0.35)))
+        sky = theme.mix(theme.WHITE, self.SKY, ease_out(progress(self.time, 0, 0.35)))
+        # Embaixo do horizonte vem o mar, que sobe até ele no começo.
+        settled = self.time > 0.4
+        canvas.rect(
+            pygame.FRect(0, 0, canvas.width, horizon + 1 if settled else canvas.height), sky
+        )
         self._draw_rainbow(canvas, middle, horizon)
         self._draw_name(canvas, middle, horizon)
         closing = progress(self.time, self.CLOSE, self.END - self.CLOSE - 0.05)
@@ -124,10 +128,10 @@ class StudioScene(Scene):
             # Cada faixa respira de leve, em tempos diferentes.
             sway = 5 * math.sin(self.time * 1.7 - index * 0.7)
             radius = ((520 - index * 62) * opening + sway * min(1, opening)) * scale
-            pygame.draw.aacircle(canvas.surface, color, center, max(1, radius))
+            disc(canvas.surface, color, center, radius)
         sun = spring(progress(self.time, self.BURST + 0.45, 0.8))
         if sun > 0:
-            pygame.draw.aacircle(canvas.surface, theme.PAPER, center, 152 * sun * scale)
+            disc(canvas.surface, theme.PAPER, center, 152 * sun * scale)
         canvas.surface.set_clip(None)
 
         # O mar sobe junto com o céu, para a maçã ter onde cair.

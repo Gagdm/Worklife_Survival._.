@@ -14,7 +14,7 @@ from functools import lru_cache
 import pygame
 
 from worklife import theme
-from worklife.canvas import OPAQUE, WORLD_SIZE, Canvas
+from worklife.canvas import OPAQUE, WORLD_SIZE, Canvas, disc
 from worklife.paths import SHARED
 
 CLOUD_LOOP = 2500  # largura da faixa de nuvens
@@ -128,8 +128,7 @@ def _draw_shapes_at(
                 continue
             if size[0] > 700:
                 center = left + x * zoom, top + y * zoom
-                pygame.draw.circle(surface, color, center, rx * zoom)
-                pygame.draw.aacircle(surface, color, center, rx * zoom, 2)
+                disc(surface, color, center, rx * zoom)
             elif min(size) > 0:
                 surface.blit(_oval(*size, color), (round(x0), round(y0)))
 
@@ -151,6 +150,10 @@ def _walls(layer: dict, view: Camera) -> list[tuple[int, pygame.Rect]]:
         x1, y1 = left + round((x + w) * zoom), top + round((y + h) * zoom)
         result.append((index, pygame.Rect(x0, y0, x1 - x0, y1 - y0).clip(screen)))
     return result
+
+
+def _area(rect: pygame.Rect) -> int:
+    return rect.w * rect.h
 
 
 class _Still:
@@ -188,17 +191,34 @@ class _Still:
         self.buildings = pygame.Surface(size, pygame.SRCALPHA)
         for layer in layers[split + 1 :]:
             _draw_shapes(self.buildings, layer["shapes"], home)
+        # Dali para baixo os prédios tomam a largura toda: o céu nem aparece.
+        self.ground = _solid_from(self.buildings)
+        below = self.buildings.subsurface((0, self.ground, size[0], size[1] - self.ground))
+        self.base = below.convert(OPAQUE)
+        self.buildings = self.buildings.subsurface((0, 0, size[0], self.ground)).copy()
         # Quase tudo é opaco ou vazio, e assim a cópia pula o que não precisa misturar.
         self.buildings.set_alpha(255, pygame.RLEACCEL)
 
     def draw(self, home: Camera, time: float) -> None:
         self.prepare(home)
         surface, zoom = home.canvas.surface, home.zoom * home.canvas.scale
+        above = pygame.Rect(0, 0, surface.get_width(), self.ground)
+        surface.set_clip(above)
         surface.blit(self.sky, (0, 0))
         shift = self.drift * time % CLOUD_LOOP
         for x in (shift, shift - CLOUD_LOOP):
             surface.blit(self.clouds, (self.corner[0] + round(x * zoom), self.corner[1]))
         surface.blit(self.buildings, (0, 0))
+        surface.set_clip(None)
+        surface.blit(self.base, (0, self.ground))
+
+
+def _solid_from(image: pygame.Surface) -> int:
+    """Primeira linha a partir da qual a imagem não tem nenhum ponto vazio."""
+    holes = pygame.mask.from_surface(image, 254)
+    holes.invert()
+    boxes = holes.get_bounding_rects()
+    return min(image.get_height() - 1, max((box.bottom for box in boxes), default=0))
 
 
 _still = _Still()
@@ -217,19 +237,25 @@ def draw_city(canvas: Canvas, camera: Camera, home: Camera, time: float) -> None
         walls = _walls(layer, view)
         # Uma parede que toma a tela inteira esconde tudo o que vem antes dela.
         first = max((index for index, wall in walls if wall == screen), default=-1)
-        views.append((layer, view, max(0, first), cover))
+        # Dentro da própria camada, uma parede também esconde as formas de antes dela.
+        front, wall = max(walls, key=lambda item: _area(item[1]), default=(0, cover))
+        if front > max(0, first) and _area(wall) > _area(cover):
+            views.append((layer, view, front, None, cover))
+            views.append((layer, view, max(0, first), front, wall))
+        else:
+            views.append((layer, view, max(0, first), None, cover))
         if first >= 0:
             break
         if "drift" in layer:
             # As nuvens dão a volta: a mesma faixa entra de novo pela esquerda.
             view.x -= layer["drift"] * time % CLOUD_LOOP
             again = Camera(view.x + CLOUD_LOOP, view.y, view.zoom, canvas)
-            views.append((layer, again, 0, cover))
-        cover = max((cover, *(wall for _, wall in walls)), key=lambda wall: wall.w * wall.h)
+            views.append((layer, again, 0, None, cover))
+        cover = max((cover, *(wall for _, wall in walls)), key=_area)
     else:
         canvas.surface.blit(_sky(*canvas.surface.get_size()), (0, 0))
-    for layer, view, first, cover in reversed(views):
-        _draw_shapes(canvas.surface, layer["shapes"][first:], view, cover)
+    for layer, view, first, last, cover in reversed(views):
+        _draw_shapes(canvas.surface, layer["shapes"][first:last], view, cover)
 
 
 def wind(x: float, y: float, time: float) -> float:

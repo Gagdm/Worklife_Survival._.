@@ -2,7 +2,7 @@ import pytest
 
 from worklife.adinha import CYCLE, STANCE, blink, foot_position
 from worklife.motion import Gait, bounce
-from worklife.screen import Pace
+from worklife.screen import Pace, Quality
 
 
 @pytest.mark.parametrize("stride", [0.4, 1])
@@ -61,3 +61,13 @@ def test_letters_never_sink():
     """As letras da abertura param na linha do mar, sem passar dela."""
     heights = [bounce(step / 200) for step in range(201)]
     assert max(heights) == heights[-1] == 1
+
+
+def test_resolution_drops_only_when_frames_are_late():
+    quality = Quality()
+    for _ in range(300):
+        assert quality.step(0.012, 1) == 1
+    current = 1
+    for _ in range(quality.WINDOW * 6):
+        current = quality.step(0.022 * current**2, current)
+    assert 0.7 < current < 0.9

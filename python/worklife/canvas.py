@@ -38,7 +38,21 @@ def load_image(name: str) -> pygame.Surface:
 
 @lru_cache(maxsize=48)
 def scaled_image(name: str, width: int, height: int) -> pygame.Surface:
-    return pygame.transform.smoothscale(load_image(name), (max(1, width), max(1, height)))
+    return pygame.transform.smoothscale(_nearest(name, width), (max(1, width), max(1, height)))
+
+
+@lru_cache(maxsize=24)
+def _half(name: str, level: int) -> pygame.Surface:
+    image = _half(name, level - 1) if level > 1 else load_image(name)
+    return pygame.transform.smoothscale(image, (image.get_width() // 2, image.get_height() // 2))
+
+
+def _nearest(name: str, width: int) -> pygame.Surface:
+    """Versão já reduzida mais próxima do tamanho pedido, que é mais rápida de ajustar."""
+    level = 0
+    while load_image(name).get_width() >> (level + 1) >= max(64, width):
+        level += 1
+    return _half(name, level) if level else load_image(name)
 
 
 @lru_cache(maxsize=10)
@@ -135,6 +149,22 @@ def _polygon(points: tuple, color: tuple, detail: int) -> pygame.Surface:
     big.fill((*color[:3], 0))
     pygame.draw.polygon(big, color, [(x * detail, y * detail) for x, y in points])
     return pygame.transform.smoothscale(big, (width, height))
+
+
+def disc(surface: pygame.Surface, color: tuple, center: tuple, radius: float) -> None:
+    """Círculo grande e suave: um polígono de muitos lados com a borda suavizada.
+
+    `aacircle` percorre a área inteira e fica caro em telas Retina.
+    """
+    if radius < 2:
+        return
+    count = max(24, round(4.5 * math.sqrt(radius)))
+    edge = [
+        (center[0] + radius * math.cos(a), center[1] + radius * math.sin(a))
+        for a in (math.tau * step / count for step in range(count))
+    ]
+    pygame.draw.polygon(surface, color, edge)
+    pygame.draw.aalines(surface, color, True, edge)
 
 
 def _typeset(text: str) -> list[str]:
@@ -245,7 +275,7 @@ class Canvas:
     def circle(self, x: float, y: float, radius: float, color: tuple, alpha: float = 1) -> None:
         if alpha >= 1 and radius * self.scale > 160:
             center = x * self.scale, y * self.scale
-            pygame.draw.aacircle(self.surface, color, center, radius * self.scale)
+            disc(self.surface, color, center, radius * self.scale)
             return
         box = pygame.FRect(x - radius, y - radius, radius * 2, radius * 2)
         self.rounded(box, radius, color, alpha)
