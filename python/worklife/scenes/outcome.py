@@ -294,7 +294,9 @@ class OutcomeScene(Scene):
             )
             height = (
                 title
-                + canvas.paragraph(self.story.lesson, 0, 0, text, size, draw=False, balanced=False)
+                + canvas.paragraph(
+                    self.story.lesson, 0, 0, text, size, weight="bold", draw=False, balanced=False
+                )
                 + padding * 1.6
             )
             if draw:
