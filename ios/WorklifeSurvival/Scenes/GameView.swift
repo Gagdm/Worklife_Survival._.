@@ -22,6 +22,7 @@ struct GameView: View {
                 insets: insets
             )
             ZStack(alignment: .topLeading) {
+                if game.flow.step == .studio { glassWarmUp }
                 scene(stage)
                     .frame(width: stage.size.width, height: stage.size.height)
                     .clipped()
@@ -50,6 +51,14 @@ struct GameView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { game.setPaused(true) }
         }
+    }
+
+    /// O primeiro vidro do sistema leva uns 100 ms para ser montado. Feito atrás da
+    /// abertura, ele não trava a tela inicial quando o Start aparece.
+    private var glassWarmUp: some View {
+        KeyButton(action: {}) { Text(verbatim: " ").padding(40) }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder
