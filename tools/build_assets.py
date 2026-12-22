@@ -25,6 +25,8 @@ SHARED = ROOT / "shared"
 IOS_ICON = ROOT / "ios/WorklifeSurvival/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
 
 ADINHA_RED = (218, 52, 23, 255)
+LEAF_GREEN = (150, 217, 12)
+STEM_INK = (29, 33, 31)
 FRAME_SIZE = 1000  # suficiente para telas Retina
 SAMPLE_RATE = 44_100
 
@@ -123,8 +125,123 @@ def build_poses() -> None:
     folder = SHARED / "images" / "adinha"
     folder.mkdir(parents=True, exist_ok=True)
     for name in POSES:
-        if not name.startswith("run"):
+        # "okays" só serve de base para "cheer".
+        if not name.startswith("run") and name != "okays":
             _save(_pose(name), folder / f"{name}.webp")
+    for name, build in REACTIONS.items():
+        _save(build(), folder / f"{name}.webp")
+
+
+# --------------------------------------------------------------------------- reações
+
+# Centro e raio interno das lentes, na moldura.
+LENSES = ((175.6, 225), (341.8, 225))
+HAPPY_SHIFT = -10  # a pose "happy" fica um pouco mais à esquerda
+LENS_RADIUS = 66
+SPIRAL_INK = (92, 96, 95)
+TEETH = (255, 224, 120)
+
+
+def _area(left: float, top: float, right: float, bottom: float) -> tuple[slice, slice]:
+    return (
+        slice(round(top * DETAIL), round(bottom * DETAIL)),
+        slice(round(left * DETAIL), round(right * DETAIL)),
+    )
+
+
+def _painted(image: Image.Image, paint) -> Image.Image:
+    """Desenha por cima no dobro do tamanho e reduz, para as bordas ficarem suaves."""
+    scale = DETAIL * 2
+    layer = Image.new("RGBA", (FRAME[0] * scale, FRAME[1] * scale))
+    paint(ImageDraw.Draw(layer), scale)
+    return Image.alpha_composite(image, layer.resize(image.size, Image.LANCZOS))
+
+
+def _stroke(draw: ImageDraw.ImageDraw, points: list, width: float, color: tuple) -> None:
+    draw.line(points, fill=color, width=round(width), joint="curve")
+    r = width / 2
+    for x, y in (points[0], points[-1]):
+        draw.ellipse([x - r, y - r, x + r, y + r], fill=color)
+
+
+def _without_mouth() -> Image.Image:
+    pixels = np.asarray(_pose("normal")).copy()
+    y, x = np.mgrid[: pixels.shape[0], : pixels.shape[1]] / DETAIL
+    mouth = (x > 236) & (x < 282) & (y > 258) & (y < 278)
+    for left, top in LENSES:
+        mouth &= np.hypot(x - left, y - top) > LENS_RADIUS + 7
+    pixels[mouth] = ADINHA_RED
+    return Image.fromarray(pixels)
+
+
+def _cheer() -> Image.Image:
+    """Braço levantado, de olho aberto. A piscadinha é animada pelo jogo."""
+    pixels = np.asarray(_pose("okays")).copy()
+    lens = _area(262, 140, 430, 300)
+    pixels[lens] = np.asarray(_pose("normal"))[lens]
+    return Image.fromarray(pixels)
+
+
+def _awkward() -> Image.Image:
+    """Sorriso amarelo e gotas de suor."""
+
+    def grin(draw: ImageDraw.ImageDraw, scale: int) -> None:
+        box = [value * scale for value in (223, 262, 294, 294)]
+        draw.rounded_rectangle(box, 14 * scale, TEETH, STEM_INK, 5 * scale)
+        for x in (241, 258.5, 276):
+            _stroke(draw, [(x * scale, 266 * scale), (x * scale, 290 * scale)], 3 * scale, STEM_INK)
+        _stroke(draw, [(227 * scale, 278 * scale), (290 * scale, 278 * scale)], 3 * scale, STEM_INK)
+
+    pixels = np.asarray(_painted(_without_mouth(), grin)).copy()
+    # As gotas são as da pose "despair".
+    spot = _area(60, 95, 135, 165)
+    sad = np.asarray(_pose("despair"))[spot]
+    drops = sad[..., 2].astype(int) > sad[..., 0].astype(int) + 60
+    pixels[spot][drops] = sad[drops]
+    return Image.fromarray(pixels)
+
+
+def _dizzy() -> Image.Image:
+    """Olhos em espiral e boca torta."""
+
+    def face(draw: ImageDraw.ImageDraw, scale: int) -> None:
+        for (x, y), side in zip(LENSES, (1, -1)):
+            box = [(x - 51) * scale, (y - 51) * scale, (x + 51) * scale, (y + 51) * scale]
+            draw.ellipse(box, fill=(248, 255, 252))
+            turns = np.linspace(0, 2.6 * 2 * np.pi, 150)
+            reach = np.linspace(3, 43, 150)
+            spiral_x = (x + side * np.cos(turns) * reach) * scale
+            spiral_y = (y + np.sin(turns) * reach) * scale
+            _stroke(draw, list(zip(spiral_x, spiral_y)), 7 * scale, SPIRAL_INK)
+        wave_x = np.linspace(234, 284, 51)
+        wave_y = 277 + 6 * np.sin((wave_x - 234) / 50 * 3 * np.pi)
+        _stroke(draw, list(zip(wave_x * scale, wave_y * scale)), 5.5 * scale, STEM_INK)
+
+    return _painted(_without_mouth(), face)
+
+
+def _shrug() -> Image.Image:
+    """Dá de ombros: a frente da pose normal com os braços erguidos da queda."""
+    pixels = np.asarray(_without_mouth()).copy()
+    rows = _area(0, 214, FRAME[0], 331)
+    back = np.roll(np.asarray(_pose("fallFrame2")), 4 * DETAIL, axis=1)[rows]
+    # O miolo do corpo continua igual; só os lados mudam.
+    sides = np.ones(back.shape[:2], dtype=bool)
+    sides[:, 100 * DETAIL : 418 * DETAIL] = False
+    front = pixels[rows]
+    front[sides] = 0
+    arms = sides & (back[..., 3] > 0) & (back[..., 0] > 100)
+    front[arms] = ADINHA_RED
+    front[..., 3][arms] = back[..., 3][arms]
+
+    def mouth(draw: ImageDraw.ImageDraw, scale: int) -> None:
+        points = [((240 + i) * scale, (274 - i * 0.16) * scale) for i in range(38)]
+        _stroke(draw, points, 5.5 * scale, STEM_INK)
+
+    return _painted(Image.fromarray(pixels), mouth)
+
+
+REACTIONS = {"cheer": _cheer, "awkward": _awkward, "dizzy": _dizzy, "shrug": _shrug}
 
 
 def build_walk_rig() -> None:
@@ -163,6 +280,18 @@ def build_walk_rig() -> None:
     crown = solid & (np.asarray(grown) > 0)
     crown_image = pixels.copy()
     crown_image[~crown] = 0
+    # Onde a peça encostava no corpo, a borda vinha misturada com o vermelho dele.
+    reddish = crown & (red > green + 30)
+    near_leaf = np.asarray(
+        Image.fromarray((opaque & leaf).astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(7))
+    )
+    for near, color, amount in (
+        (near_leaf > 0, LEAF_GREEN, green / LEAF_GREEN[1]),
+        (near_leaf == 0, STEM_INK, 1 - red / ADINHA_RED[0]),
+    ):
+        edge = reddish & near
+        crown_image[edge, :3] = color
+        crown_image[edge, 3] = np.clip(amount[edge] * 255, 0, 255)
     columns = np.flatnonzero(core.any(axis=0))
     skin = opaque & (red > 200) & (green < 80) & ~crown
     first, last = columns[0] - 8, columns[-1] + 8
@@ -180,20 +309,111 @@ def build_walk_rig() -> None:
     _save(arm, folder / "walkArm.webp")
 
 
+# O ícone é desenhado no dobro do tamanho e reduzido no fim.
+ICON = 2048
+LID = (236, 152, 137)
+STAR = (255, 211, 92)
+# Cor do centro, da borda e dos raios de luz do fundo.
+ICON_LIGHT = (160, 232, 255), (30, 164, 238), (208, 246, 255)
+ICON_DARK = (52, 66, 118), (17, 20, 44), (84, 100, 160)
+
+
+def _sunburst(colors: tuple) -> Image.Image:
+    """Céu com raios de luz, como o da tela inicial."""
+    y, x = np.mgrid[:ICON, :ICON].astype(np.float32)
+    x, y = x - ICON * 0.52, y - ICON * 0.5
+    reach = np.hypot(x, y) / (ICON * 0.72)
+    center, edge, ray = (np.array(color, dtype=np.float32) for color in colors)
+    mix = np.clip(reach, 0, 1)[..., None]
+    pixels = center * (1 - mix) + edge * mix
+    rays = np.clip(np.sin(np.arctan2(y, x) * 9 + 0.3) * reach * 160 + 0.5, 0, 1)[..., None] * 0.36
+    pixels = pixels * (1 - rays) + ray * rays
+    return Image.fromarray(pixels.round().astype(np.uint8)).convert("RGBA")
+
+
+def _winking() -> Image.Image:
+    """A pose feliz com o olho direito fechado, traçada mais grossa para tamanhos pequenos."""
+
+    def eyes(draw: ImageDraw.ImageDraw, scale: int) -> None:
+        def disc(x: float, y: float, r: float, color: tuple) -> None:
+            draw.ellipse(
+                [(x - r) * scale, (y - r) * scale, (x + r) * scale, (y + r) * scale], color
+            )
+
+        other, (x, y) = ((x + HAPPY_SHIFT, y) for x, y in LENSES)
+        disc(x, y, LENS_RADIUS + 6, STEM_INK)
+        disc(x, y, LENS_RADIUS, LID)
+        for angle in np.linspace(0.06, 0.94, 160) * np.pi:
+            thick = 5 + 4 * np.sin(angle)
+            disc(x + np.cos(angle) * 46, y - 12 + np.sin(angle) * 32, thick, STEM_INK)
+        disc(other[0] + 13, other[1] - 15, 10, (248, 255, 252))  # um brilho no olho aberto
+
+    return _painted(_pose("happy"), eyes)
+
+
+def _thumbs_up() -> Image.Image:
+    """Mão fechada com o polegar para cima, com o mesmo traço dos óculos."""
+    image = Image.new("RGBA", (900, 900))
+    draw = ImageDraw.Draw(image)
+    for grow, color in ((30, STEM_INK), (0, ADINHA_RED)):
+        width = 95 + grow
+        draw.line([(300, 440), (285, 250)], color, width * 2)
+        for x, y in ((300, 440), (285, 250)):
+            draw.ellipse([x - width, y - width, x + width, y + width], color)
+        box = [170 - grow, 400 - grow, 650 + grow, 800 + grow]
+        draw.rounded_rectangle(box, 140 + grow, color)
+    for y in (500, 600, 700):
+        _stroke(draw, [(500, y), (610, y)], 28, STEM_INK)
+    return image.rotate(9, Image.BICUBIC)
+
+
+def _draw_icon_star(image: Image.Image, x: float, y: float, size: float, turn: float) -> None:
+    angles = np.radians(turn) + np.arange(8) * np.pi / 4
+    reach = np.where(np.arange(8) % 2 == 0, size, size * 0.42)
+    points = list(zip(x + np.cos(angles) * reach, y + np.sin(angles) * reach))
+    draw = ImageDraw.Draw(image)
+    draw.line([*points, *points[:2]], STEM_INK, 60, joint="curve")
+    draw.polygon(points, STAR)
+
+
+def _icon(background: Image.Image) -> Image.Image:
+    """Adinha piscando, com uma estrela no olho e o polegar para cima.
+
+    São poucos elementos, grandes e dentro da área que o iOS não corta.
+    """
+    adinha = _winking()
+    zoom = 4.3 / DETAIL
+    size = round(adinha.width * zoom), round(adinha.height * zoom)
+    adinha = adinha.resize(size, Image.LANCZOS).rotate(-7, Image.BICUBIC, expand=True)
+    corner = round(ICON * 0.545 - adinha.width / 2), round(ICON * 0.5 - adinha.height / 2)
+    background.alpha_composite(adinha, corner)
+    background.alpha_composite(_thumbs_up(), (40, 1010))
+    _draw_icon_star(background, 1765, 760, 230, 12)
+    _draw_icon_star(background, 1870, 1170, 76, -8)
+    return background.resize((ICON // 2, ICON // 2), Image.LANCZOS)
+
+
 def build_app_icon() -> None:
-    """Ícone do app iOS: 1024 × 1024, sem transparência, como pede a HIG."""
-    size = 1024
-    top, bottom = np.array([255, 214, 140]), np.array([255, 171, 64])
-    ramp = np.linspace(0, 1, size)[:, None, None]
-    pixels = np.broadcast_to(top + (bottom - top) * ramp, (size, size, 3)).astype(np.uint8)
-    icon = Image.fromarray(pixels.copy())
-    adinha = Image.open(SHARED / "images" / "adinha" / "happy.webp").convert("RGBA")
-    adinha = adinha.crop(adinha.getbbox())
-    width = 760
-    adinha = adinha.resize((width, round(adinha.height * width / adinha.width)), Image.LANCZOS)
-    icon.paste(adinha, ((size - width) // 2, (size - adinha.height) // 2 + 6), adinha)
-    IOS_ICON.parent.mkdir(parents=True, exist_ok=True)
-    icon.save(IOS_ICON, optimize=True)
+    """Ícones de 1024 × 1024, o tamanho que a Apple pede: o sistema gera os menores.
+
+    São três versões: clara, escura e a de um tom só, que o iOS colore.
+    """
+    folder = IOS_ICON.parent
+    folder.mkdir(parents=True, exist_ok=True)
+    light = _icon(_sunburst(ICON_LIGHT))
+    light.convert("RGB").save(IOS_ICON, optimize=True)
+    dark = _icon(_sunburst(ICON_DARK))
+    dark.convert("RGB").save(folder / "AppIcon-Dark.png", optimize=True)
+    tinted = _icon(Image.new("RGBA", (ICON, ICON), (0, 0, 0, 255))).convert("L")
+    # O vermelho fica escuro em cinza; clarear mantém a silhueta visível.
+    tinted = tinted.point(lambda value: round(255 * (value / 255) ** 0.72))
+    tinted.save(folder / "AppIcon-Tinted.png", optimize=True)
+
+    # Na janela do Python não há máscara do sistema, então os cantos já vêm redondos.
+    mask = Image.new("L", (ICON, ICON))
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, ICON - 1, ICON - 1], ICON * 0.225, 255)
+    light.putalpha(mask.resize(light.size, Image.LANCZOS))
+    light.resize((256, 256), Image.LANCZOS).save(SHARED / "images" / "icon.webp", lossless=True)
 
 
 # --------------------------------------------------------------------------- cenários
