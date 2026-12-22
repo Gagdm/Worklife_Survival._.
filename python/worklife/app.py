@@ -14,6 +14,7 @@ from worklife.flow import GameFlow, Step
 from worklife.motion import ease_in_out, progress
 from worklife.scenes import SCENES, Scene
 from worklife.scenes.facade import FacadeScene
+from worklife.scenes.office import room_light
 from worklife.scenes.outcome import OutcomeScene
 from worklife.scenes.pause import PauseMenu
 from worklife.scenes.settings import SettingsMenu
@@ -156,9 +157,13 @@ class Game:
             return
         self._prepared = size
         names = [*(chapter.background for chapter in self.story.chapters), "doorway"]
-        self._painter = threading.Thread(
-            target=self.canvas.prepare_backgrounds, args=(names,), daemon=True
-        )
+        canvas = self.canvas
+
+        def paint() -> None:
+            canvas.prepare_backgrounds(names)
+            canvas.lit(names[0], room_light(canvas))
+
+        self._painter = threading.Thread(target=paint, daemon=True)
         self._painter.start()
 
     def _prepare_outcomes(self) -> None:

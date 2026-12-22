@@ -7,7 +7,7 @@ import math
 import pygame
 
 from worklife import adinha, theme
-from worklife.canvas import Canvas
+from worklife.canvas import Canvas, Light
 from worklife.flow import Step
 from worklife.motion import ease_in, ease_out, progress, spring
 from worklife.scenes.base import Scene
@@ -19,6 +19,11 @@ GROUND = 0.93
 ADINHA_HEIGHT = 250
 SIDE = 40  # respiro até a borda da tela
 LETTERS_PER_SECOND = 70
+
+
+def room_light(canvas: Canvas) -> Light:
+    """A luz que acompanha a adinha nas salas, parada ou caminhando."""
+    return canvas.width * ADINHA_X, canvas.height * GROUND, ADINHA_HEIGHT, 0.62
 
 
 class OfficeScene(Scene):
@@ -46,8 +51,8 @@ class OfficeScene(Scene):
             self.sound_at(self.LAND, "land")
 
     def draw(self, canvas: Canvas) -> None:
-        canvas.background(self.chapter.background)
         x, ground = canvas.width * ADINHA_X, canvas.height * GROUND
+        canvas.background(self.chapter.background, light=room_light(canvas))
         if self.step is not Step.PREMISE:
             self._draw_calendar(canvas)
         if self.step is Step.PREMISE and self.time < self._balloon_at + 0.4:

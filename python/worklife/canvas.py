@@ -14,6 +14,7 @@ from functools import lru_cache
 import pygame
 
 from worklife import theme
+from worklife.light import light as light_layer
 from worklife.paths import RESOURCES, SHARED
 
 BASE_SIZE = (1280, 800)
@@ -218,6 +219,9 @@ def _wrap(text: str, limit: float, weight: str, pixels: int, balanced: bool) -> 
 
 # Imagem, recorte e posição horizontal, em pixels. A posição pode ter fração.
 Layer = tuple[pygame.Surface, pygame.Rect, float]
+# Luz em volta da adinha: posição dos pés, altura dela e força do halo (0 a 1).
+Light = tuple[float, float, float, float]
+_lit_rooms: dict[tuple, pygame.Surface] = {}
 
 
 class Canvas:
@@ -330,15 +334,48 @@ class Canvas:
             background_image(name, *self._background_size()[2])
             time.sleep(0.2)  # deixa o jogo respirar entre um e outro
 
+    def light(self, light: Light) -> None:
+        """Halo sobre o que já foi desenhado, para quando o cenário anda."""
+        layer = light_layer(*self.surface.get_size(), *self._light_place(light))
+        if self.layers is not None:
+            # A tela transparente está vazia: copiar é bem mais rápido que misturar.
+            layer.set_alpha(None)
+        self.surface.blit(layer, (0, 0))
+        layer.set_alpha(255)
+
+    def _light_place(self, light: Light) -> tuple:
+        x, ground, height, glow = light
+        return self.px(x), self.px(ground - height * 0.52), self.px(height * 1.2), glow
+
+    def lit(
+        self, name: str, light: Light, dim: tuple | None = None, percent: int = 0
+    ) -> pygame.Surface:
+        """Sala iluminada, já misturada: na tela ela é só copiada."""
+        size, place = self.surface.get_size(), self._light_place(light)
+        key = name, size, place, percent
+        if key not in _lit_rooms:
+            room = Canvas(pygame.Surface(size, depth=32))
+            room.background(name, 0, dim, percent / 100)
+            room.light(light)
+            if len(_lit_rooms) >= 6:
+                _lit_rooms.pop(next(iter(_lit_rooms)), None)
+            _lit_rooms[key] = room.surface
+        return _lit_rooms[key]
+
     def backdrop(self, name: str) -> pygame.Surface:
         return background_image(name, *self._background_size()[2])
 
     def background(
-        self, name: str, offset_x: float = 0, dim: tuple | None = None, amount: float = 0
+        self,
+        name: str,
+        offset_x: float = 0,
+        dim: tuple | None = None,
+        amount: float = 0,
+        light: Light | None = None,
     ) -> None:
         """Cenário preenchendo a tela, sem distorcer, com o chão sempre visível.
 
-        `dim` e `amount` (0 a 1) escurecem a sala com uma cor.
+        `dim` e `amount` (0 a 1) escurecem a sala com uma cor. `light` acende um halo.
         """
         width, height, size = self._background_size()
         percent = round(amount * 100)
@@ -349,7 +386,9 @@ class Canvas:
         crop_x = self.px((width - self.width) / 2)
         crop_y = self.px((height - self.height) * 0.85)
         area = pygame.Rect(crop_x, crop_y, self.surface.get_width() + 1, self.surface.get_height())
-        if self.layers is None:
+        if light and self.layers is None:
+            self.surface.blit(self.lit(name, light, dim, percent), (0, 0))
+        elif self.layers is None:
             self.surface.blit(picture, (self.px(offset_x), 0), area)
         else:
             self.layers.append((picture, area.clip(picture.get_rect()), offset_x * self.scale))

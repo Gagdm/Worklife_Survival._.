@@ -9,7 +9,7 @@ from worklife.canvas import Canvas
 from worklife.flow import Step
 from worklife.motion import Gait, progress
 from worklife.scenes.base import Scene
-from worklife.scenes.office import ADINHA_HEIGHT, ADINHA_X, GROUND
+from worklife.scenes.office import ADINHA_HEIGHT, ADINHA_X, GROUND, room_light
 
 
 class WalkScene(Scene):
@@ -60,6 +60,7 @@ class WalkScene(Scene):
         else:
             canvas.background(self.next, canvas.width - travelled)
 
+        canvas.light(room_light(canvas))
         adinha.draw_shadow(canvas, x, ground, ADINHA_HEIGHT)
         if self.START <= self.time < self.START + self._walk_time:
             adinha.draw_walking(canvas, x, ground, ADINHA_HEIGHT, phase, stride)

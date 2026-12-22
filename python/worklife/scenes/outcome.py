@@ -19,7 +19,7 @@ from worklife.canvas import Canvas
 from worklife.flow import Step
 from worklife.motion import ease_out, progress, spring
 from worklife.scenes.base import Scene
-from worklife.scenes.office import ADINHA_HEIGHT, GROUND
+from worklife.scenes.office import ADINHA_HEIGHT, GROUND, room_light
 from worklife.ui import Button, balloon
 
 if TYPE_CHECKING:
@@ -42,6 +42,10 @@ class OutcomeScene(Scene):
             scene = cls(game)
             scene._open(choice)
             scene.draw(Canvas(pygame.Surface(size, depth=32)))
+        # E a sala seguinte, que aparece logo depois da caminhada.
+        canvas = Canvas(pygame.Surface(size, depth=32))
+        for chapter in game.story.chapters[game.flow.chapter + 1 :][:1]:
+            canvas.lit(chapter.background, room_light(canvas))
 
     def _open(self, choice: int) -> None:
         self.chapter = self.game.chapter
@@ -71,8 +75,14 @@ class OutcomeScene(Scene):
 
     def draw(self, canvas: Canvas) -> None:
         # A sala perde a luz quando a escolha não ajuda.
-        canvas.background(self.chapter.background, dim=DUSK, amount=0 if self.correct else 0.34)
         split = canvas.width * 0.41
+        glow = 0.62 if self.correct else 0.3
+        canvas.background(
+            self.chapter.background,
+            dim=DUSK,
+            amount=0 if self.correct else 0.34,
+            light=(split / 2, canvas.height * GROUND, ADINHA_HEIGHT, glow),
+        )
         self._draw_reaction(canvas, split)
         enter = 1 - spring(progress(self.time, 0.2, 0.7))
         page = pygame.FRect(split, 34, canvas.width - split - 40, canvas.height - 82)

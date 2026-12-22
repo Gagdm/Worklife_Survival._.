@@ -15,6 +15,7 @@ import pygame
 from worklife import adinha, theme
 from worklife.canvas import CLEAR, WORLD_SIZE, Canvas
 from worklife.flow import Step
+from worklife.light import AMBER, light
 from worklife.motion import Gait, ease_in, ease_in_out, ease_out, lerp, progress, spring
 from worklife.paths import RESOURCES
 from worklife.scenery import Camera, draw_city, draw_garden, draw_leaves, draw_room
@@ -24,6 +25,7 @@ from worklife.ui import Button
 CENTER = 756
 WINDOW = pygame.FRect(684.5, 520.5, 144, 160)
 LEDGE = (CENTER, 433)  # onde a adinha fica, no palco do letreiro
+SIGN = pygame.FRect(494, 257, 524, 174)  # a parte creme do letreiro
 START = pygame.FRect(CENTER - 158, 468, 316, 112)
 ADINHA_HEIGHT = 154
 WALK_FROM = WINDOW.x - 92
@@ -172,6 +174,8 @@ class FacadeScene(Scene):
         if self.falling:
             self._draw_title(canvas, camera, 1 - progress(self.time, SLIP, 0.35))
             draw_garden(canvas, camera, home, self.game.clock)
+            # Apaga antes de a câmera descer com ela.
+            self._draw_sign_light(canvas, camera, 1 - progress(self.time, SLIP - 0.3, 0.3))
             self._draw_fall(canvas, camera)
             return
         self._draw_front(canvas, camera, home)
@@ -186,6 +190,7 @@ class FacadeScene(Scene):
         draw_garden(canvas, camera, home, self.game.clock)
         self._draw_title(canvas, camera, 1)
 
+        self._draw_sign_light(canvas, camera, progress(self.time, OPEN_END, 0.4))
         height = ADINHA_HEIGHT * camera.zoom
         if JUMP_START <= self.time < JUMP_END:
             t = progress(self.time, JUMP_START, JUMP_END - JUMP_START)
@@ -209,6 +214,21 @@ class FacadeScene(Scene):
                     self.time,
                     "happy" if happy else "normal",
                 )
+
+    @staticmethod
+    def _draw_sign_light(canvas: Canvas, camera: Camera, power: float) -> None:
+        """O letreiro acende em volta dela: claro no meio e âmbar perto das lâmpadas."""
+        if power <= 0:
+            return
+        left, top = camera.point(SIGN.x, SIGN.y)
+        right, bottom = camera.point(SIGN.right, SIGN.bottom)
+        x, y = canvas.px(left), canvas.px(top)
+        size = canvas.px(right) - x, canvas.px(bottom) - y
+        reach = ADINHA_HEIGHT * camera.zoom
+        center = canvas.px(camera.point(*LEDGE)[0]) - x, size[1] - canvas.px(reach * 0.5)
+        layer = light(*size, *center, canvas.px(reach * 0.86), 0.85, 0.5, AMBER)
+        layer.set_alpha(round(power * 255))
+        canvas.surface.blit(layer, (x, y))
 
     def title_size(self, canvas: Canvas) -> float:
         """Maior letra que cabe entre o botão de configurações e o mesmo espaço à direita."""
