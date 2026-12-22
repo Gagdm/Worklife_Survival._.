@@ -313,83 +313,66 @@ def build_walk_rig() -> None:
 ICON = 2048
 LID = (236, 152, 137)
 STAR = (255, 211, 92)
-# Cor do centro, da borda e dos raios de luz do fundo.
-ICON_LIGHT = (160, 232, 255), (30, 164, 238), (208, 246, 255)
-ICON_DARK = (52, 66, 118), (17, 20, 44), (84, 100, 160)
+SHADE = (179, 43, 19)  # o vermelho do lado de trás, na caminhada
+# Cor de cima e de baixo do fundo.
+ICON_LIGHT = (255, 214, 140), (255, 171, 64)
+ICON_DARK = (74, 44, 24), (33, 19, 12)
 
 
-def _sunburst(colors: tuple) -> Image.Image:
-    """Céu com raios de luz, como o da tela inicial."""
-    y, x = np.mgrid[:ICON, :ICON].astype(np.float32)
-    x, y = x - ICON * 0.52, y - ICON * 0.5
-    reach = np.hypot(x, y) / (ICON * 0.72)
-    center, edge, ray = (np.array(color, dtype=np.float32) for color in colors)
-    mix = np.clip(reach, 0, 1)[..., None]
-    pixels = center * (1 - mix) + edge * mix
-    rays = np.clip(np.sin(np.arctan2(y, x) * 9 + 0.3) * reach * 160 + 0.5, 0, 1)[..., None] * 0.36
-    pixels = pixels * (1 - rays) + ray * rays
+def _gradient(colors: tuple) -> Image.Image:
+    top, bottom = (np.array(color, dtype=np.float32) for color in colors)
+    ramp = np.linspace(0, 1, ICON)[:, None, None]
+    pixels = np.broadcast_to(top + (bottom - top) * ramp, (ICON, ICON, 3))
     return Image.fromarray(pixels.round().astype(np.uint8)).convert("RGBA")
 
 
-def _winking() -> Image.Image:
-    """A pose feliz com o olho direito fechado, traçada mais grossa para tamanhos pequenos."""
-
-    def eyes(draw: ImageDraw.ImageDraw, scale: int) -> None:
-        def disc(x: float, y: float, r: float, color: tuple) -> None:
-            draw.ellipse(
-                [(x - r) * scale, (y - r) * scale, (x + r) * scale, (y + r) * scale], color
-            )
-
-        other, (x, y) = ((x + HAPPY_SHIFT, y) for x, y in LENSES)
-        disc(x, y, LENS_RADIUS + 6, STEM_INK)
-        disc(x, y, LENS_RADIUS, LID)
-        for angle in np.linspace(0.06, 0.94, 160) * np.pi:
-            thick = 5 + 4 * np.sin(angle)
-            disc(x + np.cos(angle) * 46, y - 12 + np.sin(angle) * 32, thick, STEM_INK)
-        disc(other[0] + 13, other[1] - 15, 10, (248, 255, 252))  # um brilho no olho aberto
-
-    return _painted(_pose("happy"), eyes)
-
-
-def _thumbs_up() -> Image.Image:
-    """Mão fechada com o polegar para cima, com o mesmo traço dos óculos."""
-    image = Image.new("RGBA", (900, 900))
-    draw = ImageDraw.Draw(image)
-    for grow, color in ((30, STEM_INK), (0, ADINHA_RED)):
-        width = 95 + grow
-        draw.line([(300, 440), (285, 250)], color, width * 2)
-        for x, y in ((300, 440), (285, 250)):
-            draw.ellipse([x - width, y - width, x + width, y + width], color)
-        box = [170 - grow, 400 - grow, 650 + grow, 800 + grow]
-        draw.rounded_rectangle(box, 140 + grow, color)
-    for y in (500, 600, 700):
-        _stroke(draw, [(500, y), (610, y)], 28, STEM_INK)
-    return image.rotate(9, Image.BICUBIC)
-
-
-def _draw_icon_star(image: Image.Image, x: float, y: float, size: float, turn: float) -> None:
-    angles = np.radians(turn) + np.arange(8) * np.pi / 4
-    reach = np.where(np.arange(8) % 2 == 0, size, size * 0.42)
-    points = list(zip(x + np.cos(angles) * reach, y + np.sin(angles) * reach))
-    draw = ImageDraw.Draw(image)
-    draw.line([*points, *points[:2]], STEM_INK, 60, joint="curve")
-    draw.polygon(points, STAR)
-
-
 def _icon(background: Image.Image) -> Image.Image:
-    """Adinha piscando, com uma estrela no olho e o polegar para cima.
+    """Adinha de frente, piscando, com uma estrela no olho e o polegar para cima.
 
-    São poucos elementos, grandes e dentro da área que o iOS não corta.
+    Desenho chapado, sem contorno no corpo, como a personagem dentro do jogo.
     """
-    adinha = _winking()
-    zoom = 4.3 / DETAIL
-    size = round(adinha.width * zoom), round(adinha.height * zoom)
-    adinha = adinha.resize(size, Image.LANCZOS).rotate(-7, Image.BICUBIC, expand=True)
-    corner = round(ICON * 0.545 - adinha.width / 2), round(ICON * 0.5 - adinha.height / 2)
-    background.alpha_composite(adinha, corner)
-    background.alpha_composite(_thumbs_up(), (40, 1010))
-    _draw_icon_star(background, 1765, 760, 230, 12)
-    _draw_icon_star(background, 1870, 1170, 76, -8)
+    zoom = ICON * 0.735 / 400  # o corpo tem 400 unidades de largura
+    left, top = ICON * 0.53 - 250 * zoom, ICON * 0.505 - 226 * zoom
+    draw = ImageDraw.Draw(background)
+
+    def at(x: float, y: float) -> tuple[float, float]:
+        return left + x * zoom, top + y * zoom
+
+    def disc(x: float, y: float, r: float, color: tuple) -> None:
+        (cx, cy), r = at(x, y), r * zoom
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], color)
+
+    def limb(points: list, r: float, color: tuple) -> None:
+        _stroke(draw, [at(*point) for point in points], r * 2 * zoom, color)
+
+    # O braço abaixado sai; atrás do corpo entram a lateral, o braço e o polegar.
+    adinha = _pose("happy")
+    side = [(54, 255), (61, 280), (71, 301), (83, 319), (94, 334), (105, 346)]
+    lowered = [(0, 255), *side, (0, 346)]
+    points = [(x * DETAIL, y * DETAIL) for x, y in lowered]
+    ImageDraw.Draw(adinha).polygon(points, (0, 0, 0, 0))
+    draw.polygon([at(*point) for point in (*side, (170, 330), (110, 215), (60, 230))], ADINHA_RED)
+    limb([(100, 292), (44, 286)], 24, ADINHA_RED)
+    draw.rounded_rectangle([*at(-14, 238), *at(54, 312)], 30 * zoom, ADINHA_RED)
+    limb([(12, 262), (7, 206)], 19, ADINHA_RED)
+    for y in (260, 276, 292):
+        limb([(28, y), (43, y)], 3, SHADE)
+    size = round(FRAME[0] * zoom), round(FRAME[1] * zoom)
+    background.alpha_composite(adinha.resize(size, Image.LANCZOS), (round(left), round(top)))
+
+    x, y = LENSES[1][0] + HAPPY_SHIFT, LENSES[1][1]
+    disc(x, y, LENS_RADIUS, LID)
+    for angle in np.linspace(0.06, 0.94, 160) * np.pi:
+        thick = 3.6 + 2.8 * np.sin(angle)
+        disc(x + np.cos(angle) * 42, y - 4 + np.sin(angle) * 28, thick, STEM_INK)
+
+    # A estrela tem uma margem vermelha, para não se misturar ao brilho da maçã.
+    angles = np.radians(10) + np.arange(8) * np.pi / 4
+    reaches = np.where(np.arange(8) % 2 == 0, 48, 20)
+    star = list(zip(393 + np.cos(angles) * reaches, 172 + np.sin(angles) * reaches))
+    corners = [at(*corner) for corner in star]
+    draw.line([*corners, *corners[:2]], ADINHA_RED, round(13 * zoom), joint="curve")
+    draw.polygon(corners, STAR)
     return background.resize((ICON // 2, ICON // 2), Image.LANCZOS)
 
 
@@ -400,9 +383,9 @@ def build_app_icon() -> None:
     """
     folder = IOS_ICON.parent
     folder.mkdir(parents=True, exist_ok=True)
-    light = _icon(_sunburst(ICON_LIGHT))
+    light = _icon(_gradient(ICON_LIGHT))
     light.convert("RGB").save(IOS_ICON, optimize=True)
-    dark = _icon(_sunburst(ICON_DARK))
+    dark = _icon(_gradient(ICON_DARK))
     dark.convert("RGB").save(folder / "AppIcon-Dark.png", optimize=True)
     tinted = _icon(Image.new("RGBA", (ICON, ICON), (0, 0, 0, 255))).convert("L")
     # O vermelho fica escuro em cinza; clarear mantém a silhueta visível.

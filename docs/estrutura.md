@@ -97,7 +97,8 @@ projeto), então não existe uma segunda cópia das imagens.
 - **Piscada.** As pálpebras são desenhadas pelo jogo e fecham aos poucos, em intervalos desiguais.
 - **Aberturas.** A tela de lançamento do iOS é só branca, como pede a HIG, e as animações vêm depois
   dela. Um toque pula cada uma.
-- **Ícone.** A adinha pisca, com uma estrela no olho e o polegar para cima, sobre o céu da tela inicial.
+- **Ícone.** A adinha pisca, com uma estrela no olho e o polegar para cima, em traço chapado, sobre um fundo
+  laranja liso.
   São três imagens de 1024 × 1024 (clara, escura e de um tom só), e o sistema gera os tamanhos menores.
   A janela do Python usa o mesmo desenho.
 - **Tamanho dos controles.** Os botões do iOS têm pelo menos 44 pt.
