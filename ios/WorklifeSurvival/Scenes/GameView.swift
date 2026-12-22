@@ -32,7 +32,10 @@ struct GameView: View {
                     .allowsHitTesting(!isCovered)
                     .accessibilityHidden(isCovered)
                 if game.flow.canPause { controls(stage) }
-                if game.isPaused { PauseMenuView().transition(.opacity) }
+                ZStack {
+                    if game.isPaused { PauseMenuView().transition(.opacity) }
+                }
+                .animation(.easeOut(duration: 0.2), value: game.isPaused)
                 if game.showsSettings { SettingsView().transition(.opacity) }
             }
             .frame(width: stage.size.width, height: stage.size.height)

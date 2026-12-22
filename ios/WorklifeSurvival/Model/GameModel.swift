@@ -8,6 +8,8 @@ final class GameModel {
     let story: Story
     let audio = AudioPlayer()
     private(set) var flow: GameFlow
+    /// Quando o passo atual começou.
+    private(set) var stepBegan = Date.now
     private(set) var isPaused = false
     /// Muda quando a partida é abandonada, para todas as cenas recomeçarem do zero.
     private(set) var round = 0
@@ -34,6 +36,7 @@ final class GameModel {
     }
 
     func advance() {
+        if flow.step == .credits { return goHome() }
         change { $0.advance() }
     }
 
@@ -59,18 +62,23 @@ final class GameModel {
         withAnimation(.easeOut(duration: 0.2)) { showsSettings = shown }
     }
 
-    /// Abandona a partida pelo menu. A cena antiga sai na hora: se sumisse aos poucos,
+    /// Abandona a partida. A cena antiga sai na hora: se sumisse aos poucos,
     /// mostraria a primeira mensagem do jogo, porque os meses já voltaram ao começo.
     private func leave(_ update: (inout GameFlow) -> Void) {
-        round += 1
-        change(update)
-        withAnimation(.easeOut(duration: 0.2)) { isPaused = false }
+        change(leaving: true, update)
     }
 
-    private func change(_ update: (inout GameFlow) -> Void) {
+    private func change(leaving: Bool = false, _ update: (inout GameFlow) -> Void) {
         var next = flow
         update(&next)
-        withAnimation(next.step.entersWithFade ? .easeInOut(duration: 0.35) : nil) {
+        stepBegan = .now
+        withAnimation(!leaving && next.step.entersWithFade ? .easeInOut(duration: 0.35) : nil) {
+            // Tudo na mesma atualização. Em duas, o SwiftUI criava a cena antiga outra vez,
+            // só para trocá-la em seguida, e às vezes ela ficava na tela.
+            if leaving {
+                isPaused = false
+                round += 1
+            }
             flow = next
         }
         if next.step == .title { audio.startMusic() }

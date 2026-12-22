@@ -15,13 +15,13 @@ final class PlaythroughTests: XCTestCase {
         for _ in 1...14 { capture("abertura", after: 0.7) }
 
         let start = app.buttons["Start"]
-        XCTAssertTrue(start.waitForExistence(timeout: 25))
+        XCTAssertTrue(start.waitForExistence(timeout: 40), "titulo")
         capture("titulo", after: 1.5)
         app.buttons["Configurações"].tap()
-        XCTAssertTrue(app.buttons["Créditos"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Créditos"].waitForExistence(timeout: 8), "configuracoes")
         capture("configuracoes", after: 0.5)
         app.buttons["Créditos"].tap()
-        XCTAssertTrue(app.staticTexts["Bianca Duarte De Moraes Guerra"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Bianca Duarte De Moraes Guerra"].waitForExistence(timeout: 8), "creditos")
         capture("creditos-equipe", after: 0.5)
         app.buttons["Fechar"].tap()
         start.tap()
@@ -31,7 +31,7 @@ final class PlaythroughTests: XCTestCase {
         for chapter in 1...4 {
             tapContinue(naming: "mes\(chapter)-situacao")
             let option = app.buttons["option-\(chapter % 2)"]
-            XCTAssertTrue(option.waitForExistence(timeout: 8))
+            XCTAssertTrue(option.waitForExistence(timeout: 8), "mes\(chapter)-pergunta")
             capture("mes\(chapter)-pergunta", after: 0.5)
             option.tap()
             tapContinue(naming: "mes\(chapter)-resultado", settle: 2)
@@ -40,15 +40,15 @@ final class PlaythroughTests: XCTestCase {
         tapContinue(naming: "fim", timeout: 12)
 
         app.buttons["Menu"].tap()
-        XCTAssertTrue(app.buttons["Reiniciar"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Reiniciar"].waitForExistence(timeout: 5), "menu")
         capture("menu", after: 0.5)
         app.buttons["Continuar"].tap()
 
         let replay = app.buttons["Jogar de novo"]
-        XCTAssertTrue(replay.waitForExistence(timeout: 8))
+        XCTAssertTrue(replay.waitForExistence(timeout: 8), "jogar de novo")
         capture("creditos", after: 0.5)
         replay.tap()
-        XCTAssertTrue(start.waitForExistence(timeout: 8))
+        XCTAssertTrue(start.waitForExistence(timeout: 8), "volta ao titulo")
     }
 
     /// Reiniciar recomeça na chegada, e Início leva à tela inicial, de onde dá para jogar.
@@ -58,16 +58,27 @@ final class PlaythroughTests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 40))
         Thread.sleep(forTimeInterval: 1.5)
         start.tap()
-        for exit in ["Reiniciar", "Início"] {
-            tapContinue(naming: "chegada", timeout: 15)
-            tapContinue(naming: "situacao")
-            XCTAssertTrue(app.buttons["option-0"].waitForExistence(timeout: 8))
-            app.buttons["Menu"].tap()
-            XCTAssertTrue(app.buttons[exit].waitForExistence(timeout: 5))
-            app.buttons[exit].tap()
+        for exit in ["Reiniciar", "Início", "Reiniciar", "Início"] {
+            for screen in ["pergunta", "resultado", "caminhada"] {
+                tapContinue(naming: "chegada", timeout: 15)
+                tapContinue(naming: "situacao")
+                let option = app.buttons["option-0"]
+                XCTAssertTrue(option.waitForExistence(timeout: 8))
+                if screen != "pergunta" {
+                    option.tap()
+                    XCTAssertTrue(app.buttons["Continuar"].waitForExistence(timeout: 10))
+                }
+                if screen == "caminhada" { app.buttons["Continuar"].tap() }
+                app.buttons["Menu"].tap()
+                XCTAssertTrue(app.buttons[exit].waitForExistence(timeout: 5))
+                capture("menu-\(screen)", after: 0.3)
+                app.buttons[exit].tap()
+                capture("\(exit)-\(screen)", after: 0.1)
+                guard exit == "Início" else { continue }
+                XCTAssertTrue(start.waitForExistence(timeout: 8), screen)
+                start.tap()
+            }
         }
-        XCTAssertTrue(start.waitForExistence(timeout: 8))
-        start.tap()
         tapContinue(naming: "chegada-de-novo", timeout: 15)
     }
 

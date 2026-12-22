@@ -38,8 +38,6 @@ struct FacadeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var clock = SceneClock()
     @State private var opened = Date.now
-    /// O relógio só recomeça depois que o passo muda. Até lá, a queda está no instante 0.
-    @State private var hasFallBegun = false
     let stage: Stage
 
     private var isFalling: Bool { game.flow.step == .fall }
@@ -47,7 +45,8 @@ struct FacadeView: View {
     var body: some View {
         let sign = Sign(game.story.title, size: 118 * home.zoom, fitting: stage.titleWidth)
         SceneTimeline(clock: clock) { elapsed in
-            let time = isFalling && !hasFallBegun ? 0 : elapsed
+            // A queda conta desde o toque no Start, mesmo que esta cena só apareça depois dele.
+            let time = isFalling ? Date.now.timeIntervalSince(game.stepBegan) : elapsed
             let camera = camera(at: time)
             // As nuvens seguem um relógio próprio, que não recomeça na queda.
             let clouds = reduceMotion ? 0 : Date.now.timeIntervalSince(opened)
@@ -80,11 +79,8 @@ struct FacadeView: View {
         .onAppear {
             if game.hasSeenOpening || reduceMotion { clock.jump(to: Self.readyAt) }
         }
-        .onChange(of: isFalling) { _, falling in
-            if falling { clock.restart() }
-            hasFallBegun = falling
-            guard falling else { return }
-            if reduceMotion { game.advance() }
+        .onChange(of: isFalling, initial: true) { _, falling in
+            if falling, reduceMotion { game.advance() }
         }
     }
 
