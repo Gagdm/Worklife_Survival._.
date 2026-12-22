@@ -39,8 +39,11 @@ class FrameStrip:
     def _load(self, index: int, pixels: int) -> tuple[pygame.Surface, pygame.Rect]:
         path = SHARED / "images" / "animations" / self.folder / f"{index:03}.webp"
         image = pygame.transform.smoothscale(pygame.image.load(path), (pixels, pixels))
-        # Só a parte desenhada: copiar o vazio em volta também custa.
-        box = image.get_bounding_rect()
+        # Só a parte desenhada: copiar o vazio em volta também custa. A procura é
+        # feita em uma miniatura, porque na imagem inteira ela pararia o jogo.
+        small = pygame.transform.smoothscale(image, (pixels // 8, pixels // 8))
+        x, y, w, h = (value * 8 for value in small.get_bounding_rect())
+        box = pygame.Rect(x - 16, y - 16, w + 32, h + 32).clip(image.get_rect())
         return image.subsurface(box).convert(CLEAR), box
 
     def draw(self, canvas: Canvas, index: int, x: float, y: float, size: float) -> None:
