@@ -100,8 +100,8 @@ struct OutcomeView: View {
 
     /// Folha de jornal com o caso real, do tamanho do conteúdo.
     private func page(_ chapter: Story.Chapter, _ outcome: Story.Outcome, isCorrect: Bool) -> some View {
-        // A letra diminui um pouco, até 12 pt, antes de precisar de rolagem.
-        let sizes = [22.0, 20.5, 19, 18, 16.5, 15].filter { $0 * scale >= 12 }
+        // A letra diminui um pouco, até uns 12 pt, antes de precisar de rolagem.
+        let sizes = [22.0, 20.5, 19, 18, 16.5, 15].filter { $0 * scale >= 11.8 }
         return ViewThatFits(in: .vertical) {
             ForEach(sizes, id: \.self) { size in
                 details(chapter, outcome, isCorrect: isCorrect, size: size)
@@ -112,7 +112,7 @@ struct OutcomeView: View {
                 .padding(.bottom, 22 * scale)
                 .scrollIndicatorsFlash(onAppear: true)
         }
-        .padding(.bottom, 42 * scale) // espaço para o botão e a folhinha dele
+        .padding(.bottom, 46 * scale) // espaço para o botão e a folhinha dele
         .background { paper }
         .overlay(alignment: .bottomTrailing) {
             ActionButton(title: game.story.ui.continue) {
