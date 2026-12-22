@@ -183,7 +183,8 @@ class FacadeScene(Scene):
         if show <= 0 or alpha <= 0:
             return
         middle = camera.point(CENTER, 0)[0]
-        size = 118 * camera.zoom
+        # Tamanho fixo: redesenhar as letras a cada quadro do zoom custa caro.
+        size = 118 * self._title_camera(canvas).zoom
         top = camera.point(0, 26)[1] - (1 - spring(show)) * 90
         canvas.sign_text(
             self.story.title,
