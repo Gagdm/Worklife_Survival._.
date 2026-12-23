@@ -9,7 +9,7 @@ final class AudioPlayer {
     }
 
     private static let mutedKey = "isMuted"
-    private static let musicVolume: Float = 0.32
+    private static let musicVolume: Float = 0.26
 
     private(set) var isMuted = UserDefaults.standard.bool(forKey: mutedKey)
     @ObservationIgnored private var music: AVAudioPlayer?
